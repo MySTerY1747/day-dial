@@ -86,10 +86,31 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
 
         Panel(Modifier.fillMaxWidth()) {
             if (period == Period.Day) {
-                PanelTitle("Timeline")
-                val points = report.entries[report.from].orEmpty().map { it.entry }
+                val rows = report.entries[report.from].orEmpty()
+                val points = rows.map { it.entry }
                 val day = report.from.daySpan(zone)
-                PhaseTimeline(points, day, zone, "24:00")
+                val range = journal.preferences.journalTimeline
+                var windowAnchor by remember(report.from, range) { mutableStateOf<Long?>(null) }
+                val latest = if (report.from == today) second else day.until - 1
+                val initial = if (report.from == today) latest else rows.maxOfOrNull { it.span.until - 1 } ?: day.from
+                val window = day.timelineWindow(range, windowAnchor ?: initial)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { PanelTitle("Timeline") }
+                    if (range != TimelineRange.FullDay && window != day) {
+                        TextButton(
+                            onClick = { windowAnchor = window.from - 1 }, enabled = window.from > day.from,
+                            modifier = Modifier.semantics { contentDescription = "Earlier hours" },
+                        ) { Text("Earlier") }
+                        TextButton(
+                            onClick = { windowAnchor = window.until }, enabled = window.until < day.until && window.until <= latest,
+                            modifier = Modifier.semantics { contentDescription = "Later hours" },
+                        ) { Text("Later") }
+                    }
+                }
+                PhaseTimeline(
+                    points, window, zone, journal.preferences.timelineDirection,
+                    lastLabel = "24:00".takeIf { window.until == day.until },
+                )
                 if (points.any { it.spans == null }) {
                     Text("Older records show the whole session window. Totals exclude pauses.", color = Muted, fontSize = 12.sp)
                 }

@@ -1,6 +1,8 @@
 package org.quietinterval.desktop
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -8,13 +10,22 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.atStartOfDayIn
 import org.quietinterval.BlockKind
 import org.quietinterval.FocusController
+import org.quietinterval.MINUTE_MS
 import org.quietinterval.Preferences
 import org.quietinterval.QuietIntervalApp
+import org.quietinterval.SnapshotStore
+import org.quietinterval.TimelineRange
 import java.nio.file.Files
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -22,6 +33,59 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class DesktopWorkflowTest {
+    @Test fun dragTheIdleHandAndBrowseShorterTimelines() {
+        val zone = TimeZone.currentSystemDefault()
+        val epoch = LocalDate(2025, 1, 19).atStartOfDayIn(zone).toEpochMilliseconds() + 13 * 60 * MINUTE_MS
+        val store = object : SnapshotStore {
+            private var snapshot: String? = null
+            override fun read() = snapshot
+            override fun write(snapshot: String) { this.snapshot = snapshot }
+        }
+        val timer = FocusController(store, clock = { epoch }, zone = { zone })
+        runComposeUiTest {
+            setContent { QuietIntervalApp(timer) }
+            val dial = onNodeWithTag("analog-dial", useUnmergedTree = true)
+            dial.performScrollTo().performTouchInput {
+                down(minuteTip(25))
+                for (minute in listOf(35, 45, 50)) moveTo(minuteTip(minute))
+                up()
+            }
+            assertEquals(50, timer.journal.value.preferences.focusMinutes)
+            onNodeWithTag("start").performScrollTo().performClick()
+            dial.performScrollTo().performTouchInput {
+                down(minuteTip(50))
+                moveTo(minuteTip(55))
+                up()
+            }
+            assertEquals(50 * MINUTE_MS, timer.journal.value.active?.targetMillis)
+            assertEquals(50, timer.journal.value.preferences.focusMinutes)
+            onNodeWithTag("cancel-phase").performScrollTo().performClick()
+
+            onNodeWithTag("settings").performClick()
+            onNodeWithTag("timeline-vertical").performScrollTo().performClick()
+            onNodeWithContentDescription("Home timeline length, 2h").performScrollTo().performClick()
+            onNodeWithContentDescription("Journal timeline length, 4h").performScrollTo().performClick()
+            onNodeWithTag("timer").performClick()
+            onNodeWithText("Last 2 hours").performScrollTo().assertIsDisplayed()
+            onNodeWithContentDescription("Vertical focus and break timeline, 0 activity segments").assertExists()
+            onNodeWithTag("journal").performClick()
+            onNodeWithContentDescription("Vertical focus and break timeline, 0 activity segments").assertExists()
+            onNodeWithText("16:00").assertExists()
+            onNodeWithContentDescription("Earlier hours").performScrollTo().performClick()
+            onNodeWithText("08:00").assertExists()
+            onNodeWithContentDescription("Later hours").performScrollTo().performClick()
+            onNodeWithText("16:00").assertExists()
+        }
+        val reopened = FocusController(store, clock = { epoch }, zone = { zone })
+        assertEquals(timer.journal.value.preferences, reopened.journal.value.preferences)
+        assertEquals(TimelineRange.TwoHours, reopened.journal.value.preferences.homeTimeline)
+    }
+
+    private fun TouchInjectionScope.minuteTip(minute: Int): Offset {
+        val angle = (minute / 60.0 - .25) * 2 * PI
+        return center + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * (width * .345f)
+    }
+
     @Test fun saveAnOvertimeBlockAndShowItAfterReopening() {
         val directory = Files.createTempDirectory("quiet-interval-test")
         var epoch = Instant.parse("2025-01-19T12:00:00Z").toEpochMilliseconds()

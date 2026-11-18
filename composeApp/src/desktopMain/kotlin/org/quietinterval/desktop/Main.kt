@@ -32,7 +32,7 @@ internal object MacStatus {
     }
 
     external fun install(action: DesktopAction)
-    external fun update(title: String, pause: String, finish: String, running: Boolean, canStart: Boolean)
+    external fun update(title: String, summary: String, pause: String, finish: String, running: Boolean, canStart: Boolean)
     external fun configureShortcuts(enabled: Boolean)
     external fun activate()
     external fun reduceMotion(): Boolean
@@ -114,6 +114,12 @@ fun main() {
 
             FocusHeartbeat(controller)
             if (mac) {
+                val focusedToday = if (ready && active == null) {
+                    val today = remember(now / MINUTE_MS) { localDay(now) }
+                    remember(journal.entries, today) { focusTime(journal.report(today, Period.Day).focusMillis) }
+                } else null
+                val status = face?.time ?: focusedToday?.let { "$it today" }.orEmpty()
+                val summary = focusedToday?.let { "$it focused today" } ?: title
                 DisposableEffect(Unit) {
                     MacStatus.install(DesktopAction { code -> EventQueue.invokeLater { nativeAction(code) } })
                     onDispose { MacStatus.configureShortcuts(false) }
@@ -121,8 +127,8 @@ fun main() {
                 LaunchedEffect(journal.preferences.globalShortcuts, ready) {
                     MacStatus.configureShortcuts(ready && journal.preferences.globalShortcuts)
                 }
-                LaunchedEffect(title, pause, finish, canStart, running) {
-                    MacStatus.update(title, pause, finish, running, canStart)
+                LaunchedEffect(status, summary, pause, finish, canStart, running) {
+                    MacStatus.update(status, summary, pause, finish, running, canStart)
                 }
             }
             if (traySupported) Tray(icon = IntervalIcon, state = tray, tooltip = title, onAction = show) {

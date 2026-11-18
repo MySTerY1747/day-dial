@@ -109,7 +109,11 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_install(JNIEnv *
     dispatch_async(dispatch_get_main_queue(), ^{
         delegate = [QuietMenuDelegate new];
         statusItem = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
-        statusItem.button.title = @"Day Dial";
+        NSImage *icon = [NSImage imageWithSystemSymbolName:@"timer" accessibilityDescription:@"Day Dial"];
+        icon.template = YES;
+        statusItem.button.image = icon;
+        statusItem.button.imagePosition = NSImageLeft;
+        statusItem.button.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.systemFontSize weight:NSFontWeightRegular];
         statusItem.button.toolTip = @"Day Dial focus timer";
         NSMenu *menu = [NSMenu new];
         menu.autoenablesItems = NO;
@@ -130,13 +134,16 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_install(JNIEnv *
 }
 
 JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_update(
-    JNIEnv *env, jobject self, jstring title, jstring pause, jstring finish, jboolean running, jboolean canStart
+    JNIEnv *env, jobject self, jstring title, jstring summary, jstring pause, jstring finish, jboolean running, jboolean canStart
 ) {
     NSString *label = copyString(env, title);
+    NSString *description = [@"Day Dial · " stringByAppendingString:copyString(env, summary)];
     NSString *pauseTitle = copyString(env, pause);
     NSString *finishTitle = copyString(env, finish);
     dispatch_async(dispatch_get_main_queue(), ^{
         statusItem.button.title = label;
+        statusItem.button.toolTip = description;
+        [statusItem.button setAccessibilityLabel:description];
         menuItems[PauseResume].title = pauseTitle;
         menuItems[Finish].title = finishTitle;
         for (int i = StartFocus; i <= StartLongBreak; i++) menuItems[i].enabled = canStart;

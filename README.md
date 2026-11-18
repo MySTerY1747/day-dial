@@ -6,16 +6,18 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation k
 
 ## Try it
 
-1. **Start focus** immediately uses the remembered starting duration. Change that duration before starting with the buttons beside the time or with **Set duration**.
+1. **Start focus** immediately uses the remembered starting duration. Before starting, drag the minute hand on the analog clock, use the buttons beside the time, or choose **Set duration**.
 2. Use **−5 / +5** during focus or a break, even while paused. At 12 minutes of overtime, **+5** gives you five fresh minutes from now. A manual adjustment past zero is silent.
 3. **Finish focus** records the block and starts a break. **Finish break** starts another focus block. Both phases can run into overtime while you decide when to finish. **Cancel** stops the cycle.
 4. Open **Journal** for focus and break totals, a daily timeline, comparison with the previous period, and week or month charts. Select a day in a chart to open its detailed timeline.
 
-Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is the default and includes an exact readout beneath the hands. Turn off **Today overview** for the timer-only layout. The optional overview shows today’s totals and the last four hours of activity. **Phase animations** controls the brief visual cue when a phase begins.
+Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is the default and includes an exact readout beneath the hands. Turn off **Today overview** for the timer-only layout. **Phase animations** controls the brief visual cue when a phase begins.
+
+Under **Settings → Timelines**, choose a horizontal or vertical layout for both screens and set separate time ranges. Home shows the last four hours by default. The journal shows a full day by default. For a shorter journal range, use **Earlier** and **Later** to move through that day.
 
 ## Keyboard shortcuts
 
-The macOS menu bar shows the live time and provides start, pause or resume, finish, cancel, and both time adjustments. The shortcuts work from other apps while Day Dial is running. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.
+The macOS menu bar shows a timer icon with the current countdown or today's focus total when the timer is idle. Its menu provides start, pause or resume, finish, cancel, and both time adjustments. The shortcuts work from other apps while Day Dial is running. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.
 
 | Ctrl + Shift + | Action |
 | --- | --- |
@@ -65,9 +67,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ./gradlew :composeApp:desktopTest
 ```
 
-Shared tests cover phase handoffs, live adjustments, pause and recovery, alert delivery, notes, storage failure, duplicate finish, older journals and reporting across midnight and daylight-saving changes. The desktop UI test switches clock face and home layout, drives a focus and break cycle, and verifies both records on reopening. GitHub Actions is configured to build and package on the three desktop hosts and to build Android, iOS simulator and browser targets.
+Shared tests cover phase handoffs, live adjustments, pause and recovery, alert delivery, notes, storage failure, duplicate finish, older journals and reporting across midnight and daylight-saving changes. Desktop UI tests cover the idle minute-hand gesture, timeline settings and navigation, and a focus and break cycle with saved records. GitHub Actions is configured to build and package on the three desktop hosts and to build Android, iOS simulator and browser targets.
 
-For 1.2.0, all 15 desktop tests passed. The Apple silicon disk image passed signature verification, and the app reopened data from the previous version. The Android emulator and Chromium browser smoke tests covered the clock and layout settings, focus and break recording, journal day navigation and persistence after reopening. The iOS device and simulator builds linked successfully. Runtime checks for iOS, Windows and Linux are pending.
+For 1.3.0, all 17 desktop tests passed. The Apple silicon disk image passed signature verification and launched with an existing journal. A native check verified the macOS menu bar icon and both summaries. The Android emulator and Chromium walkthroughs verified dial dragging, the active timer lock, timeline preferences and journal window navigation. The Android walkthrough used a 320 dp wide display and checked that history survived the upgrade. The iOS device and simulator builds linked successfully. Runtime checks for iOS, Windows and Linux are pending.
 
 ## License
 

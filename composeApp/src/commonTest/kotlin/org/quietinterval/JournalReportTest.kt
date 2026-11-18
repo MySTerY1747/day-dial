@@ -54,6 +54,9 @@ class JournalReportTest {
                        "overtimeMillis":0,"intention":"Reading","categoryId":null,"note":""}]
         }""")
         assertEquals(2, journal.schemaVersion)
+        assertEquals(TimelineDirection.Horizontal, journal.preferences.timelineDirection)
+        assertEquals(TimelineRange.FourHours, journal.preferences.homeTimeline)
+        assertEquals(TimelineRange.FullDay, journal.preferences.journalTimeline)
         val old = journal.entries.single()
         assertEquals(BlockKind.Focus, old.kind)
         assertNull(old.spans)
@@ -67,5 +70,15 @@ class JournalReportTest {
         val zone = TimeZone.of("Europe/London")
         assertEquals(23 * 60 * MINUTE_MS, LocalDate(2025, 3, 30).daySpan(zone).millis)
         assertEquals(25 * 60 * MINUTE_MS, LocalDate(2025, 10, 26).daySpan(zone).millis)
+    }
+
+    @Test fun shorterTimelinesPageWithinTheSelectedDay() {
+        val zone = TimeZone.of("Europe/London")
+        val spring = LocalDate(2025, 3, 30).daySpan(zone)
+        val hour = 60 * MINUTE_MS
+        val lastPage = spring.timelineWindow(TimelineRange.FourHours, spring.until)
+        assertEquals(TimeSpan(spring.from + 20 * hour, spring.until), lastPage)
+        assertEquals(TimeSpan(spring.from + 16 * hour, lastPage.from), spring.timelineWindow(TimelineRange.FourHours, lastPage.from - 1))
+        assertEquals(spring, spring.timelineWindow(TimelineRange.FullDay, lastPage.from))
     }
 }

@@ -102,6 +102,7 @@ class FocusController(
     }
 
     fun setStartingDuration(kind: BlockKind, minutes: Int): Boolean {
+        if (data.value.active != null) return false
         return savePreferences(data.value.preferences.withDuration(kind, minutes))
     }
 

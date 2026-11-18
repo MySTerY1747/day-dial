@@ -92,6 +92,24 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
                 controller.savePreferences(current.copy(phaseAnimations = it))
             }
         }
+        Panel(Modifier.fillMaxWidth().testTag("timeline-settings")) {
+            PanelTitle("Timelines")
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                TimelineDirection.entries.forEach { direction ->
+                    TagButton(
+                        direction.name, direction == current.timelineDirection,
+                        { controller.savePreferences(current.copy(timelineDirection = direction)) },
+                        Modifier.testTag("timeline-${direction.name.lowercase()}"),
+                    )
+                }
+            }
+            TimelineRangePicker("Home timeline length", current.homeTimeline, fullDayLabel = "24h") {
+                controller.savePreferences(current.copy(homeTimeline = it))
+            }
+            TimelineRangePicker("Journal timeline length", current.journalTimeline, fullDayLabel = "Full day") {
+                controller.savePreferences(current.copy(journalTimeline = it))
+            }
+        }
         if (keyboard != null) {
             KeyboardPanel(keyboard, current.globalShortcuts) {
                 controller.savePreferences(current.copy(globalShortcuts = it))
@@ -121,6 +139,24 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
             },
             dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TimelineRangePicker(
+    label: String, selected: TimelineRange, fullDayLabel: String, update: (TimelineRange) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = Ink, fontSize = 15.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            TimelineRange.entries.forEach { range ->
+                val name = if (range == TimelineRange.FullDay) fullDayLabel else "${range.hours}h"
+                TagButton(name, range == selected, { update(range) }, Modifier.semantics {
+                    contentDescription = "$label, $name"
+                })
+            }
+        }
     }
 }
 

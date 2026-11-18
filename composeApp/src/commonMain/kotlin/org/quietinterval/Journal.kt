@@ -22,6 +22,16 @@ enum class BlockKind(val title: String) {
 enum class ClockStyle { Analog, Digital }
 
 @Serializable
+enum class TimelineDirection { Horizontal, Vertical }
+
+@Serializable
+enum class TimelineRange(val hours: Int) {
+    OneHour(1), TwoHours(2), FourHours(4), EightHours(8), TwelveHours(12), FullDay(24);
+
+    val millis: Long get() = hours * 60 * MINUTE_MS
+}
+
+@Serializable
 data class Preferences(
     val focusMinutes: Int = 25,
     val shortMinutes: Int = 5,
@@ -31,6 +41,9 @@ data class Preferences(
     val clockStyle: ClockStyle = ClockStyle.Analog,
     val showOverview: Boolean = true,
     val phaseAnimations: Boolean = true,
+    val timelineDirection: TimelineDirection = TimelineDirection.Horizontal,
+    val homeTimeline: TimelineRange = TimelineRange.FourHours,
+    val journalTimeline: TimelineRange = TimelineRange.FullDay,
 ) {
     fun duration(kind: BlockKind): Int = when (kind) {
         BlockKind.Focus -> focusMinutes

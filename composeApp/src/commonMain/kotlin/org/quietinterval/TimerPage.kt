@@ -174,8 +174,14 @@ internal fun TimerPage(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 if (analog) {
-                                    AnalogDial(face, accent, tint)
-                                    Text(face.time, color = Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    key(selected) {
+                                        AnalogDial(
+                                            face, accent, tint,
+                                            onDurationChange = if (active == null) {
+                                                { controller.setStartingDuration(selected, it) }
+                                            } else null,
+                                        )
+                                    }
                                 } else {
                                     val largeDigits = face.time.length <= 6
                                     val digitSize = when {
@@ -273,7 +279,7 @@ internal fun TimerPage(
             TextButton(
                 onClick = { details = !details },
                 modifier = Modifier.fillMaxWidth().testTag("toggle-details"),
-                shape = ControlShape, contentPadding = PaddingValues(horizontal = 0.dp),
+                shape = ControlShape, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 Text("Session details", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))

@@ -31,6 +31,7 @@ internal fun TodayOverview(journal: Journal, today: LocalDate, now: Long, openJo
     val zone = remember(today) { TimeZone.currentSystemDefault() }
     val todayReport = remember(journal, today, second, zone) { journal.report(today, Period.Day, zone = zone, now = second) }
     val entries = remember(journal, second) { journal.visibleEntries(now = second) }
+    val range = journal.preferences.homeTimeline
     Panel(Modifier.fillMaxWidth().testTag("today-overview")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { PanelTitle("Today") }
@@ -40,8 +41,11 @@ internal fun TodayOverview(journal: Journal, today: LocalDate, now: Long, openJo
             PhaseTotal("Focus", todayReport.focusMillis, Accent, AccentTint, Modifier.weight(1f))
             PhaseTotal("Breaks", todayReport.breakMillis, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
         }
-        Text("Last 4 hours", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        PhaseTimeline(entries, TimeSpan(second - 240 * MINUTE_MS, second), zone, "Now")
+        Text(
+            if (range.hours == 1) "Last hour" else "Last ${range.hours} hours",
+            color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        )
+        PhaseTimeline(entries, TimeSpan(second - range.millis, second), zone, journal.preferences.timelineDirection, "Now")
     }
 }
 
@@ -65,7 +69,9 @@ internal fun PhaseTotal(
 private data class TimelineMark(val focus: Boolean, val span: TimeSpan, val approximate: Boolean)
 
 @Composable
-internal fun PhaseTimeline(entries: List<Entry>, window: TimeSpan, zone: TimeZone, lastLabel: String? = null) {
+internal fun PhaseTimeline(
+    entries: List<Entry>, window: TimeSpan, zone: TimeZone, direction: TimelineDirection, lastLabel: String? = null,
+) {
     val marks = remember(entries, window) {
         entries.flatMap { entry ->
             entry.plotSpans().map { it.overlap(window) }.filter { it.millis > 0 }
@@ -75,46 +81,64 @@ internal fun PhaseTimeline(entries: List<Entry>, window: TimeSpan, zone: TimeZon
     val ink = Accent
     val rest = MaterialTheme.colorScheme.tertiary
     val grid = Line
-    val floor = if (window.millis == 0L) 1 else window.millis
+    val duration = window.millis.coerceAtLeast(1)
+    val vertical = direction == TimelineDirection.Vertical
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         TimelineLegend("Focus", ink)
         TimelineLegend("Break", rest)
     }
-    Canvas(
-        Modifier.fillMaxWidth().height(49.dp).testTag("phase-timeline").semantics {
-            contentDescription = if (marks.isEmpty()) "No activity in this time window"
-                else "Focus and break timeline, ${marks.size} activity segments"
-        },
-    ) {
-        val laneHeight = 9.dp.toPx()
-        val top = 11.dp.toPx()
-        val bottom = 31.dp.toPx()
-        val radius = CornerRadius(laneHeight / 2)
-        for (tick in 0..4) {
-            val x = (size.width - 1f) * tick / 4
-            drawLine(grid, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-        }
-        for (y in listOf(top, bottom)) {
-            drawRoundRect(grid, Offset(0f, y), Size(size.width, laneHeight), radius)
-        }
-        marks.forEach { mark ->
-            val x = size.width * (mark.span.from - window.from).toFloat() / floor
-            val travel = size.width * mark.span.millis.toFloat() / floor
-            val color = if (mark.focus) ink else rest
-            drawRoundRect(
-                color.copy(alpha = if (mark.approximate) .5f else .9f),
-                Offset(x, if (mark.focus) top else bottom),
-                Size(minOf(travel.coerceAtLeast(2.dp.toPx()), size.width - x), laneHeight),
-                radius,
-            )
+    val lanes: @Composable (Modifier) -> Unit = { modifier ->
+        Canvas(
+            modifier.testTag("phase-timeline").semantics {
+                contentDescription = "${direction.name} focus and break timeline, ${marks.size} activity segments"
+            },
+        ) {
+            val length = if (vertical) size.height else size.width
+            val breadth = if (vertical) size.width else size.height
+            val thickness = minOf((if (vertical) 14.dp else 9.dp).toPx(), breadth / 4)
+            val focusLane = breadth * .3f - thickness / 2
+            val breakLane = breadth * .7f - thickness / 2
+            val radius = CornerRadius(thickness / 2)
+            fun position(time: Float, lane: Float): Offset =
+                if (vertical) Offset(lane, time) else Offset(time, lane)
+            fun bar(color: Color, time: Float, lane: Float, distance: Float) {
+                val bounds = if (vertical) Size(thickness, distance) else Size(distance, thickness)
+                drawRoundRect(color, position(time, lane), bounds, radius)
+            }
+            for (tick in 0..4) {
+                val at = (length - 1f).coerceAtLeast(0f) * tick / 4
+                drawLine(grid, position(at, 0f), position(at, breadth), 1.dp.toPx())
+            }
+            bar(grid, 0f, focusLane, length)
+            bar(grid, 0f, breakLane, length)
+            marks.forEach { mark ->
+                val at = length * ((mark.span.from - window.from).toDouble() / duration).toFloat()
+                val distance = length * (mark.span.millis.toDouble() / duration).toFloat()
+                val color = if (mark.focus) ink else rest
+                bar(
+                    color.copy(alpha = if (mark.approximate) .5f else .9f), at,
+                    if (mark.focus) focusLane else breakLane,
+                    distance.coerceAtLeast(2.dp.toPx()).coerceAtMost(length - at),
+                )
+            }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        for (tick in listOf(0, 2, 4)) {
-            val label = if (tick == 4 && lastLabel != null) lastLabel
-                else clockLabel(window.from + window.millis * tick / 4, zone)
+    val labels: @Composable () -> Unit = {
+        listOf(
+            clockLabel(window.from, zone), clockLabel(window.from + window.millis / 2, zone),
+            lastLabel ?: clockLabel(window.until, zone),
+        ).forEach { label ->
             Text(label, color = Muted, fontSize = 11.sp)
         }
+    }
+    if (vertical) {
+        Row(Modifier.fillMaxWidth().height(154.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) { labels() }
+            lanes(Modifier.weight(1f).fillMaxHeight().padding(vertical = 7.dp))
+        }
+    } else {
+        lanes(Modifier.fillMaxWidth().height(49.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { labels() }
     }
     if (marks.isEmpty()) Text("No activity in this time window.", color = Muted, fontSize = 12.sp)
 }

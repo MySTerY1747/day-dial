@@ -44,6 +44,13 @@ fun LocalDate.daySpan(zone: TimeZone): TimeSpan = TimeSpan(
     plus(Period.Day.step).atStartOfDayIn(zone).toEpochMilliseconds(),
 )
 
+internal fun TimeSpan.timelineWindow(range: TimelineRange, anchor: Long): TimeSpan {
+    if (range == TimelineRange.FullDay || millis <= range.millis) return this
+    val offset = (anchor - from).coerceIn(0, millis - 1)
+    val start = from + (offset / range.millis) * range.millis
+    return TimeSpan(start, minOf(start + range.millis, until))
+}
+
 fun Journal.visibleEntries(categoryId: String? = null, now: Long? = null): List<Entry> {
     val live = now?.let { active?.asEntry(it) }
     val all = if (live == null) entries else entries + live
