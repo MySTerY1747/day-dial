@@ -1,0 +1,19 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application
+        android:label="Quiet Interval"
+        android:allowBackup="false"
+        android:icon="@drawable/quiet_interval"
+        android:theme="@style/Theme.QuietInterval">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <receiver android:name="org.quietinterval.DeadlineReceiver" android:exported="false" />
+    </application>
+</manifest>

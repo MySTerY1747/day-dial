@@ -1,0 +1,62 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+        111111111111111111111001 = {isa = PBXBuildFile; fileRef = 111111111111111111111002; };
+        111111111111111111111002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuietIntervalApp.swift; sourceTree = "<group>"; };
+        111111111111111111111003 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Quiet Interval.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+        111111111111111111111004 = {isa = PBXGroup; children = (111111111111111111111005, 111111111111111111111006); sourceTree = "<group>"; };
+        111111111111111111111005 = {isa = PBXGroup; children = (111111111111111111111002, 111111111111111111111017); path = QuietInterval; sourceTree = "<group>"; };
+        111111111111111111111006 = {isa = PBXGroup; children = (111111111111111111111003); name = Products; sourceTree = "<group>"; };
+        111111111111111111111007 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 111111111111111111111010;
+            buildPhases = (11111111111111111111100B, 11111111111111111111100C, 11111111111111111111100D, 111111111111111111111019);
+            buildRules = ();
+            dependencies = ();
+            name = QuietInterval;
+            productName = QuietInterval;
+            productReference = 111111111111111111111003;
+            productType = "com.apple.product-type.application";
+        };
+        111111111111111111111008 = {
+            isa = PBXProject;
+            attributes = {LastUpgradeCheck = 2610; };
+            buildConfigurationList = 11111111111111111111100F;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = en;
+            hasScannedForEncodings = 0;
+            knownRegions = (en, Base);
+            mainGroup = 111111111111111111111004;
+            productRefGroup = 111111111111111111111006;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (111111111111111111111007);
+        };
+        11111111111111111111100B = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            name = "Build Kotlin framework";
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "set -e\nif [ \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" != YES ]; then\n  cd \"$SRCROOT/..\"\n  ./gradlew :composeApp:embedAndSignAppleFrameworkForXcode\nfi\n";
+        };
+        11111111111111111111100C = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (111111111111111111111001); runOnlyForDeploymentPostprocessing = 0; };
+        11111111111111111111100D = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        11111111111111111111100F = {isa = XCConfigurationList; buildConfigurations = (111111111111111111111011, 111111111111111111111012); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        111111111111111111111010 = {isa = XCConfigurationList; buildConfigurations = (111111111111111111111013, 111111111111111111111014); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        111111111111111111111011 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 18.5; SWIFT_VERSION = 5.0; }; name = Debug; };
+        111111111111111111111012 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 18.5; SWIFT_VERSION = 5.0; }; name = Release; };
+        111111111111111111111013 = {isa = XCBuildConfiguration; baseConfigurationReference = 111111111111111111111015; buildSettings = {SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+        111111111111111111111014 = {isa = XCBuildConfiguration; baseConfigurationReference = 111111111111111111111015; buildSettings = {}; name = Release; };
+        111111111111111111111015 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = QuietInterval/Config.xcconfig; sourceTree = SOURCE_ROOT; };
+        111111111111111111111017 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+        111111111111111111111018 = {isa = PBXBuildFile; fileRef = 111111111111111111111017; };
+        111111111111111111111019 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (111111111111111111111018); runOnlyForDeploymentPostprocessing = 0; };
+    };
+    rootObject = 111111111111111111111008;
+}

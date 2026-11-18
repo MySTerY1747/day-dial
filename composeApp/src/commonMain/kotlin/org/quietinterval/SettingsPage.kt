@@ -1,0 +1,111 @@
+package org.quietinterval
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun SettingsPage(controller: FocusController, journal: Journal, wide: Boolean) {
+    val current = journal.preferences
+    var focus by remember(current) { mutableStateOf(current.focusMinutes.toString()) }
+    var short by remember(current) { mutableStateOf(current.shortMinutes.toString()) }
+    var long by remember(current) { mutableStateOf(current.longMinutes.toString()) }
+    var breathe by remember(current) { mutableStateOf(current.breathe) }
+    var sound by remember(current) { mutableStateOf(current.sound) }
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Category?>(null) }
+    val values = listOf(focus.toIntOrNull(), short.toIntOrNull(), long.toIntOrNull())
+    val next = if (values.all { (it ?: 0) in 1..MAX_MINUTES })
+        Preferences(values[0]!!, values[1]!!, values[2]!!, breathe, sound) else null
+
+    Heading("Settings", compact = !wide)
+    val timerSettings: @Composable () -> Unit = {
+        Panel(Modifier.fillMaxWidth()) {
+            PanelTitle("Timer defaults", "Duration in minutes")
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MinuteField("Focus", focus, { focus = it }, Modifier.weight(1f))
+                MinuteField("Short break", short, { short = it }, Modifier.weight(1f))
+                MinuteField("Long break", long, { long = it }, Modifier.weight(1f))
+            }
+            HorizontalDivider(color = Line)
+            PreferenceToggle("Breathing cue", "A brief pause before each focus block.", breathe) { breathe = it }
+            PreferenceToggle("Alert sound", "A sound when a focus block or break reaches zero.", sound) { sound = it }
+            Primary(
+                "Save settings", { next?.let(controller::savePreferences) }, Modifier.testTag("save-settings"),
+                enabled = next != null && next != current,
+            )
+        }
+    }
+    val categories: @Composable () -> Unit = {
+        Panel(Modifier.fillMaxWidth()) {
+            PanelTitle("Categories")
+            if (journal.categories.isEmpty()) Text("Group your focus blocks by project or activity.", fontSize = 14.sp, color = Muted)
+            journal.categories.forEach { category ->
+                HorizontalDivider(color = Line)
+                Column {
+                    Text(category.name, fontSize = 15.sp, color = if (category.archived) Muted else Ink)
+                    Row {
+                        TextButton(onClick = { editing = category }) { Text("Rename") }
+                        TextButton(onClick = { controller.setArchived(category.id, !category.archived) }) {
+                            Text(if (category.archived) "Restore" else "Archive")
+                        }
+                    }
+                }
+            }
+            Secondary("Add category", { adding = true })
+        }
+    }
+    if (!(LocalInlineEditors.current && (adding || editing != null))) {
+        if (wide) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(17.dp)) {
+                Box(Modifier.weight(1.25f)) { timerSettings() }
+                Box(Modifier.weight(1f)) { categories() }
+            }
+        } else {
+            timerSettings()
+            categories()
+        }
+        Text("Your journal is stored on this device.", color = Muted, fontSize = 13.sp)
+    }
+
+    if (adding || editing != null) {
+        val existing = editing
+        var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
+        val close = { adding = false; editing = null }
+        val duplicate = journal.categories.any { it.id != existing?.id && it.name.equals(name.trim(), ignoreCase = true) }
+        EditorPrompt(
+            onDismissRequest = close, title = { Text(if (adding) "Add category" else "Rename category") },
+            text = {
+                OutlinedTextField(
+                    name, { name = it.take(40) }, Modifier.fillMaxWidth(),
+                    label = { Text("Name") }, singleLine = true, isError = duplicate,
+                    supportingText = { if (duplicate) Text("This name is already in use.") },
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = name.isNotBlank() && !duplicate, onClick = {
+                    if (controller.saveCategory(existing?.id, name)) close()
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun PreferenceToggle(label: String, description: String, value: Boolean, update: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = Ink, fontSize = 15.sp)
+            Text(description, color = Muted, fontSize = 13.sp)
+        }
+        Switch(checked = value, onCheckedChange = update, modifier = Modifier.semantics { contentDescription = label })
+    }
+}

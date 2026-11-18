@@ -1,0 +1,58 @@
+package org.quietinterval.desktop
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.v2.runComposeUiTest
+import kotlinx.datetime.TimeZone
+import org.quietinterval.FocusController
+import org.quietinterval.Preferences
+import org.quietinterval.QuietIntervalApp
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+@OptIn(ExperimentalTestApi::class)
+class DesktopWorkflowTest {
+    @Test fun saveAnOvertimeBlockAndShowItAfterReopening() {
+        val directory = Files.createTempDirectory("quiet-interval-test")
+        var epoch = Instant.parse("2025-01-19T12:00:00Z").toEpochMilliseconds()
+        try {
+            FileJournal(directory).use { store ->
+                val timer = FocusController(store, clock = { epoch }, zone = { TimeZone.UTC })
+                assertTrue(timer.savePreferences(Preferences(focusMinutes = 1, breathe = false, sound = false)))
+                runComposeUiTest {
+                    setContent { QuietIntervalApp(timer) }
+                    onNodeWithTag("intention").performTextReplacement("Check the release")
+                    onNodeWithTag("start").performClick()
+                    runOnIdle { epoch += 67_000; timer.refresh() }
+                    onNodeWithContentDescription("Overtime, +00:07").assertIsDisplayed()
+                    onNodeWithTag("finish").performClick()
+                    onNodeWithText("Skip reflection").performClick()
+                    onNodeWithTag("journal").performClick()
+                    onNodeWithText("Check the release").assertIsDisplayed()
+                    onNodeWithText("+7s overtime").assertIsDisplayed()
+                    assertEquals(67_000L, timer.journal.value.entries.single().focusedMillis)
+                }
+            }
+            FileJournal(directory).use { reopened ->
+                val restored = FocusController(reopened, clock = { epoch }, zone = { TimeZone.UTC })
+                runComposeUiTest {
+                    setContent { QuietIntervalApp(restored) }
+                    onNodeWithTag("journal").performClick()
+                    onNodeWithText("Check the release").assertIsDisplayed()
+                    onNodeWithText("1 focus block").assertIsDisplayed()
+                    assertEquals(1, restored.journal.value.entries.size)
+                }
+            }
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+}
