@@ -58,7 +58,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Quiet Interval"
-            packageVersion = "1.0.0"
+            packageVersion = "1.1.0"
             description = "A focus timer and private journal."
             vendor = "Quiet Interval contributors"
             modules("java.desktop", "java.logging", "jdk.unsupported", "jdk.accessibility")
@@ -69,7 +69,7 @@ compose.desktop {
             windows { iconFile.set(project.file("icons/quiet.ico")) }
             linux {
                 iconFile.set(project.file("icons/quiet.png"))
-                debPackageVersion = "1.0.0"
+                debPackageVersion = "1.1.0"
                 packageName = "quiet-interval"
             }
         }
@@ -87,7 +87,7 @@ if (System.getProperty("os.name").startsWith("Mac")) {
         commandLine(
             "/usr/bin/clang", "-fobjc-arc", "-dynamiclib", "-mmacosx-version-min=13.0",
             "-I${javaHome}/include", "-I${javaHome}/include/darwin",
-            "-framework", "AppKit", "-framework", "UserNotifications",
+            "-framework", "AppKit", "-framework", "UserNotifications", "-framework", "Carbon",
             nativeSource.asFile, "-o", nativeLibrary.get().asFile,
         )
     }

@@ -1,13 +1,72 @@
 #import <AppKit/AppKit.h>
+#import <Carbon/Carbon.h>
 #import <UserNotifications/UserNotifications.h>
 #import <jni.h>
 
 static JavaVM *vm;
 static jobject callback;
 static NSStatusItem *statusItem;
-static NSMenuItem *primaryItem;
-static NSMenuItem *finishItem;
-static NSMenuItem *breakItem;
+enum {
+    OpenTimer, StartFocus, StartShortBreak, StartLongBreak, PauseResume, Finish, CancelCycle, SubtractTime, AddTime,
+    ShortcutCount, Quit = 20, ShortcutStatus = 0x1000,
+};
+static NSMenuItem *menuItems[ShortcutCount];
+static EventHotKeyRef shortcutRefs[ShortcutCount];
+static EventHandlerRef shortcutHandler;
+static const OSType shortcutSignature = 'QIhk';
+
+static void sendAction(jint action) {
+    if (!vm || !callback) return;
+    JNIEnv *env = NULL;
+    jint result = (*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_8);
+    BOOL attach = result == JNI_EDETACHED;
+    if (attach && (*vm)->AttachCurrentThreadAsDaemon(vm, (void **)&env, NULL) != JNI_OK) return;
+    if (!env) return;
+    jclass type = (*env)->GetObjectClass(env, callback);
+    jmethodID method = (*env)->GetMethodID(env, type, "invoke", "(I)V");
+    if (method) (*env)->CallVoidMethod(env, callback, method, action);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, type);
+    if (attach) (*vm)->DetachCurrentThread(vm);
+}
+
+static OSStatus shortcutReleased(EventHandlerCallRef next, EventRef event, void *context) {
+    EventHotKeyID shortcut;
+    if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
+                          sizeof(shortcut), NULL, &shortcut) != noErr ||
+        shortcut.signature != shortcutSignature || shortcut.id == 0 || shortcut.id > ShortcutCount) {
+        return eventNotHandledErr;
+    }
+    sendAction((jint)shortcut.id - 1);
+    return noErr;
+}
+
+static int registerShortcuts(BOOL enabled) {
+    for (int i = 0; i < ShortcutCount; i++) {
+        if (shortcutRefs[i]) UnregisterEventHotKey(shortcutRefs[i]);
+        shortcutRefs[i] = NULL;
+    }
+    if (!enabled) return 0;
+
+    if (!shortcutHandler) {
+        const EventTypeSpec released = {kEventClassKeyboard, kEventHotKeyReleased};
+        const OSStatus result = InstallApplicationEventHandler(shortcutReleased, 1, &released, NULL, &shortcutHandler);
+        if (result != noErr) return 0;
+    }
+    const UInt32 keys[ShortcutCount] = {
+        kVK_ANSI_T, kVK_ANSI_S, kVK_ANSI_B, kVK_ANSI_L, kVK_ANSI_P,
+        kVK_ANSI_F, kVK_ANSI_X, kVK_ANSI_Minus, kVK_ANSI_Equal,
+    };
+    int registered = 0;
+    for (int i = 0; i < ShortcutCount; i++) {
+        const EventHotKeyID shortcut = {shortcutSignature, (UInt32)i + 1};
+        const OSStatus result = RegisterEventHotKey(
+            keys[i], controlKey | shiftKey, shortcut, GetApplicationEventTarget(), 0, &shortcutRefs[i]
+        );
+        if (result == noErr) registered |= 1 << i;
+    }
+    return registered;
+}
 
 @interface QuietMenuDelegate : NSObject <UNUserNotificationCenterDelegate>
 - (void)choose:(NSMenuItem *)item;
@@ -15,15 +74,7 @@ static NSMenuItem *breakItem;
 
 @implementation QuietMenuDelegate
 - (void)choose:(NSMenuItem *)item {
-    JNIEnv *env;
-    BOOL attach = (*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_8) == JNI_EDETACHED;
-    if (attach && (*vm)->AttachCurrentThreadAsDaemon(vm, (void **)&env, NULL) != JNI_OK) return;
-    jclass type = (*env)->GetObjectClass(env, callback);
-    jmethodID method = (*env)->GetMethodID(env, type, "invoke", "(I)V");
-    if (method) (*env)->CallVoidMethod(env, callback, method, (jint)item.tag);
-    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
-    (*env)->DeleteLocalRef(env, type);
-    if (attach) (*vm)->DetachCurrentThread(vm);
+    sendAction((jint)item.tag);
 }
 
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
@@ -62,33 +113,49 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_install(JNIEnv *
         statusItem.button.toolTip = @"Quiet Interval focus timer";
         NSMenu *menu = [NSMenu new];
         menu.autoenablesItems = NO;
-        menuItem(menu, @"Open Quiet Interval", 0);
-        primaryItem = menuItem(menu, @"Start focus", 1);
-        finishItem = menuItem(menu, @"Finish current block", 2);
-        breakItem = menuItem(menu, @"Start break", 3);
+        menuItems[OpenTimer] = menuItem(menu, @"Open Quiet Interval", OpenTimer);
+        menuItems[StartFocus] = menuItem(menu, @"Start focus", StartFocus);
+        menuItems[StartShortBreak] = menuItem(menu, @"Start short break", StartShortBreak);
+        menuItems[StartLongBreak] = menuItem(menu, @"Start long break", StartLongBreak);
         [menu addItem:NSMenuItem.separatorItem];
-        menuItem(menu, @"Quit Quiet Interval", 4);
+        menuItems[SubtractTime] = menuItem(menu, @"Subtract 5 minutes", SubtractTime);
+        menuItems[AddTime] = menuItem(menu, @"Add 5 minutes", AddTime);
+        menuItems[PauseResume] = menuItem(menu, @"Pause", PauseResume);
+        menuItems[Finish] = menuItem(menu, @"Finish and continue", Finish);
+        menuItems[CancelCycle] = menuItem(menu, @"Cancel cycle", CancelCycle);
+        [menu addItem:NSMenuItem.separatorItem];
+        menuItem(menu, @"Quit Quiet Interval", Quit);
         statusItem.menu = menu;
     });
 }
 
 JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_update(
-    JNIEnv *env, jobject self, jstring title, jstring primary, jboolean finish, jboolean rest, jboolean toggle
+    JNIEnv *env, jobject self, jstring title, jstring pause, jstring finish, jboolean running, jboolean canStart
 ) {
     NSString *label = copyString(env, title);
-    NSString *action = copyString(env, primary);
+    NSString *pauseTitle = copyString(env, pause);
+    NSString *finishTitle = copyString(env, finish);
     dispatch_async(dispatch_get_main_queue(), ^{
         statusItem.button.title = label;
-        primaryItem.title = action;
-        primaryItem.enabled = toggle;
-        finishItem.enabled = finish;
-        breakItem.enabled = rest;
+        menuItems[PauseResume].title = pauseTitle;
+        menuItems[Finish].title = finishTitle;
+        for (int i = StartFocus; i <= StartLongBreak; i++) menuItems[i].enabled = canStart;
+        for (int i = PauseResume; i < ShortcutCount; i++) menuItems[i].enabled = running;
+    });
+}
+
+JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_configureShortcuts(
+    JNIEnv *env, jobject self, jboolean enabled
+) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        sendAction(ShortcutStatus + registerShortcuts(enabled));
     });
 }
 
 JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_activate(JNIEnv *env, jobject self) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [NSApp activateIgnoringOtherApps:YES];
+        if (@available(macOS 14.0, *)) [NSApp activate];
+        else [NSApp activateIgnoringOtherApps:YES];
     });
 }
 

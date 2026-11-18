@@ -2,6 +2,6 @@
     <style name="Theme.QuietInterval" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:windowBackground">#F4F2EA</item>
+        <item name="android:windowBackground">#F5F4F8</item>
     </style>
 </resources>

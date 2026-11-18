@@ -12,18 +12,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun SettingsPage(controller: FocusController, journal: Journal, wide: Boolean) {
+internal fun SettingsPage(controller: FocusController, journal: Journal, wide: Boolean, keyboard: TimerKeyboard?) {
     val current = journal.preferences
-    var focus by remember(current) { mutableStateOf(current.focusMinutes.toString()) }
-    var short by remember(current) { mutableStateOf(current.shortMinutes.toString()) }
-    var long by remember(current) { mutableStateOf(current.longMinutes.toString()) }
-    var breathe by remember(current) { mutableStateOf(current.breathe) }
-    var sound by remember(current) { mutableStateOf(current.sound) }
+    var focus by remember(current.focusMinutes) { mutableStateOf(current.focusMinutes.toString()) }
+    var short by remember(current.shortMinutes) { mutableStateOf(current.shortMinutes.toString()) }
+    var long by remember(current.longMinutes) { mutableStateOf(current.longMinutes.toString()) }
+    var sound by remember(current.sound) { mutableStateOf(current.sound) }
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Category?>(null) }
     val values = listOf(focus.toIntOrNull(), short.toIntOrNull(), long.toIntOrNull())
     val next = if (values.all { (it ?: 0) in 1..MAX_MINUTES })
-        Preferences(values[0]!!, values[1]!!, values[2]!!, breathe, sound) else null
+        current.copy(focusMinutes = values[0]!!, shortMinutes = values[1]!!, longMinutes = values[2]!!, sound = sound) else null
 
     Heading("Settings", compact = !wide)
     val timerSettings: @Composable () -> Unit = {
@@ -35,8 +34,7 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
                 MinuteField("Long break", long, { long = it }, Modifier.weight(1f))
             }
             HorizontalDivider(color = Line)
-            PreferenceToggle("Breathing cue", "A brief pause before each focus block.", breathe) { breathe = it }
-            PreferenceToggle("Alert sound", "A sound when a focus block or break reaches zero.", sound) { sound = it }
+            PreferenceToggle("Alert sound", "Play a sound when the timer reaches zero on its own.", sound) { sound = it }
             Primary(
                 "Save settings", { next?.let(controller::savePreferences) }, Modifier.testTag("save-settings"),
                 enabled = next != null && next != current,
@@ -71,6 +69,11 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
         } else {
             timerSettings()
             categories()
+        }
+        if (keyboard != null) {
+            KeyboardPanel(keyboard, current.globalShortcuts) {
+                controller.savePreferences(current.copy(globalShortcuts = it))
+            }
         }
         Text("Your journal is stored on this device.", color = Muted, fontSize = 13.sp)
     }
@@ -107,5 +110,26 @@ private fun PreferenceToggle(label: String, description: String, value: Boolean,
             Text(description, color = Muted, fontSize = 13.sp)
         }
         Switch(checked = value, onCheckedChange = update, modifier = Modifier.semantics { contentDescription = label })
+    }
+}
+
+
+@Composable
+private fun KeyboardPanel(keyboard: TimerKeyboard, enabled: Boolean, setEnabled: (Boolean) -> Unit) {
+    Panel(Modifier.fillMaxWidth()) {
+        PanelTitle("Keyboard shortcuts")
+        if (keyboard.globalAvailable) {
+            PreferenceToggle("Global timer shortcuts", "Use these keys while another app is in front.", enabled, setEnabled)
+        } else {
+            Text("Available while Quiet Interval is focused.", color = Muted, fontSize = 13.sp)
+        }
+        TimerAction.entries.forEach { action ->
+            val local = keyboard.globalAvailable && enabled && (keyboard.registered and (1 shl action.ordinal)) == 0
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(action.label, Modifier.weight(1f), color = Ink, fontSize = 14.sp)
+                Text("Ctrl + Shift + ${action.keyLabel}", color = Accent, fontSize = 12.sp)
+            }
+            if (local) Text("This combination is available in the app only.", color = Muted, fontSize = 11.sp)
+        }
     }
 }

@@ -19,7 +19,7 @@ private object BrowserJournal : SnapshotStore {
 
 private object BrowserAlerts : Alerts {
     override fun present(deadline: Deadline) {
-        val message = if (deadline.kind == BlockKind.Focus) "Focus target reached. Overtime has started." else "Break complete."
+        val message = if (deadline.kind == BlockKind.Focus) "Focus target reached. Overtime has started." else "Break target reached. Overtime has started."
         val notice = document.getElementById("announcements") as HTMLElement
         notice.textContent = message
         notice.hidden = false

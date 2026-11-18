@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,26 +25,6 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
-
-internal val Paper = Color(0xFFF4F2EA)
-internal val SurfaceColor = Color(0xFFFFFDF6)
-internal val Ink = Color(0xFF252F28)
-internal val Muted = Color(0xFF58655B)
-internal val Fern = Color(0xFF305742)
-internal val SoftFern = Color(0xFFE4EBDF)
-internal val Line = Color(0xFFDADFD2)
-internal val Rose = Color(0xFF895025)
-internal val SoftRose = Color(0xFFF4E6D7)
-internal val CardShape = RoundedCornerShape(22.dp)
-internal val ControlShape = RoundedCornerShape(12.dp)
-
-private val Colors = lightColorScheme(
-    primary = Fern, onPrimary = Color.White, primaryContainer = SoftFern, onPrimaryContainer = Ink,
-    background = Paper, onBackground = Ink, surface = SurfaceColor, onSurface = Ink,
-    surfaceVariant = SoftFern, onSurfaceVariant = Muted, outline = Color(0xFF879587), outlineVariant = Line,
-    secondary = Fern, onSecondary = Color.White, secondaryContainer = SoftFern, onSecondaryContainer = Ink,
-    surfaceContainer = SurfaceColor, surfaceContainerHigh = Paper, error = Color(0xFF9B372B),
-)
 
 internal val LocalInlineEditors = staticCompositionLocalOf { false }
 
@@ -65,70 +44,79 @@ fun FocusHeartbeat(controller: FocusController, foregroundAlert: () -> Boolean =
 }
 
 @Composable
-fun QuietIntervalApp(controller: FocusController, modifier: Modifier = Modifier) {
+fun QuietIntervalApp(
+    controller: FocusController,
+    modifier: Modifier = Modifier,
+    timerRequest: Int = 0,
+    keyboard: TimerKeyboard? = null,
+) {
     val journal by controller.journal.collectAsState()
     val now by controller.now.collectAsState()
     val problem by controller.problem.collectAsState()
     val ready by controller.ready.collectAsState()
     var page by remember { mutableStateOf(Page.Timer) }
     val today = remember(now / 60_000) { localDay(now) }
+    LaunchedEffect(timerRequest) { if (timerRequest > 0) page = Page.Timer }
 
-    MaterialTheme(colorScheme = Colors, shapes = Shapes(medium = ControlShape, large = CardShape)) {
-        Column(
+    IntervalTheme {
+        BoxWithConstraints(
             modifier.fillMaxSize().background(Paper).windowInsetsPadding(WindowInsets.safeDrawing),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-                val compact = maxWidth < 580.dp
-                Column {
-                    Row(
-                        Modifier.fillMaxWidth().height(68.dp).padding(horizontal = if (compact) 20.dp else 34.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IntervalMark()
-                        Spacer(Modifier.width(11.dp))
-                        Text("Quiet Interval", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                        if (!compact) {
-                            Spacer(Modifier.weight(1f))
-                            Navigation(page) { page = it }
-                        }
-                    }
-                    if (compact) {
-                        Box(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp)) {
-                            Navigation(page) { page = it }
-                        }
-                    }
-                    HorizontalDivider(color = Line)
-                }
-            }
-            key(page) {
-                Column(
-                    Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    BoxWithConstraints(Modifier.widthIn(max = 1120.dp).fillMaxWidth()) {
-                        val wide = maxWidth >= 800.dp
-                        val margin = if (wide) 36.dp else 18.dp
-                        Column(
-                            Modifier.fillMaxWidth().padding(horizontal = margin).padding(top = if (wide) 30.dp else 19.dp, bottom = 32.dp),
-                            verticalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 15.dp),
-                        ) {
-                            if (problem != null) {
-                                Row(
-                                    Modifier.fillMaxWidth().clip(ControlShape).background(SoftRose).padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(problem.orEmpty(), Modifier.weight(1f), color = Ink, fontSize = 14.sp)
-                                    if (!ready) TextButton(onClick = controller::load) { Text("Retry") }
+            val sidebar = maxWidth >= 840.dp
+            val body: @Composable (Modifier) -> Unit = { viewport ->
+                key(page) {
+                    Column(viewport.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        BoxWithConstraints(Modifier.widthIn(max = 1080.dp).fillMaxWidth()) {
+                            val wide = maxWidth >= 750.dp
+                            val margin = if (wide) 30.dp else 16.dp
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = margin)
+                                    .padding(top = if (sidebar) 27.dp else 14.dp, bottom = 28.dp),
+                                verticalArrangement = Arrangement.spacedBy(if (wide) 19.dp else 13.dp),
+                            ) {
+                                if (problem != null) {
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(ControlShape).background(OvertimeTint).padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(problem.orEmpty(), Modifier.weight(1f), color = Ink, fontSize = 14.sp)
+                                        if (!ready) TextButton(onClick = controller::load) { Text("Retry") }
+                                    }
+                                }
+                                if (ready) when (page) {
+                                    Page.Timer -> TimerPage(controller, journal, now, today, wide)
+                                    Page.Journal -> JournalPage(controller, journal, today, wide)
+                                    Page.Settings -> SettingsPage(controller, journal, wide, keyboard)
                                 }
                             }
-                            if (ready) when (page) {
-                                Page.Timer -> TimerPage(controller, journal, now, today, wide) { page = Page.Journal }
-                                Page.Journal -> JournalPage(controller, journal, today, wide)
-                                Page.Settings -> SettingsPage(controller, journal, wide)
-                            }
                         }
                     }
+                }
+            }
+
+            if (sidebar) {
+                Row(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.width(176.dp).fillMaxHeight().background(SurfaceColor).padding(13.dp),
+                        verticalArrangement = Arrangement.spacedBy(17.dp),
+                    ) {
+                        Wordmark(Modifier.padding(vertical = 9.dp, horizontal = 3.dp))
+                        Navigation(page, vertical = true) { page = it }
+                    }
+                    VerticalDivider(color = Line)
+                    body(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        Modifier.fillMaxWidth().background(SurfaceColor).padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { Wordmark() }
+                    Box(Modifier.fillMaxWidth().background(SurfaceColor).padding(start = 12.dp, end = 12.dp, bottom = 7.dp)) {
+                        Navigation(page, vertical = false) { page = it }
+                    }
+                    HorizontalDivider(color = Line)
+                    body(Modifier.weight(1f).fillMaxWidth())
                 }
             }
         }
@@ -136,34 +124,71 @@ fun QuietIntervalApp(controller: FocusController, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun IntervalMark() {
-    Canvas(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(Fern)) {
-        val center = this.center
-        drawCircle(Color(0xFFE4EAD6), size.width * .29f, style = androidx.compose.ui.graphics.drawscope.Stroke(size.width * .045f))
-        drawLine(
-            Color(0xFFE4EAD6), center, Offset(center.x, size.height * .27f),
-            strokeWidth = size.width * .047f, cap = StrokeCap.Round,
-        )
-        drawLine(
-            Color(0xFFE4EAD6), center, Offset(size.width * .65f, center.y),
-            strokeWidth = size.width * .047f, cap = StrokeCap.Round,
-        )
+private fun Wordmark(modifier: Modifier = Modifier) {
+    val mark = MaterialTheme.colorScheme.onPrimary
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(Modifier.size(29.dp).clip(RoundedCornerShape(9.dp)).background(Accent)) {
+            drawCircle(mark, size.width * .29f, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+            drawLine(mark, center, Offset(center.x, size.height * .30f), 1.5.dp.toPx(), StrokeCap.Round)
+            drawLine(mark, center, Offset(size.width * .65f, center.y), 1.5.dp.toPx(), StrokeCap.Round)
+        }
+        Text("Quiet Interval", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
 @Composable
-private fun Navigation(page: Page, select: (Page) -> Unit) {
-    Row(Modifier.clip(CircleShape).background(Color(0xFFE9EBE2)).padding(3.dp)) {
-        Page.entries.forEach { item ->
-            TextButton(
-                onClick = { select(item) },
-                modifier = Modifier.heightIn(min = 40.dp).testTag(item.name.lowercase()),
-                colors = ButtonDefaults.textButtonColors(
-                    containerColor = if (item == page) SurfaceColor else Color.Transparent,
-                    contentColor = if (item == page) Fern else Muted,
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-            ) { Text(item.title, fontSize = 14.sp, fontWeight = if (item == page) FontWeight.SemiBold else FontWeight.Medium) }
+private fun Navigation(page: Page, vertical: Boolean, select: (Page) -> Unit) {
+    val item: @Composable (Page) -> Unit = { destination ->
+        val chosen = destination == page
+        TextButton(
+            onClick = { select(destination) },
+            modifier = (if (vertical) Modifier.fillMaxWidth() else Modifier)
+                .heightIn(min = 43.dp).testTag(destination.name.lowercase()),
+            colors = ButtonDefaults.textButtonColors(
+                containerColor = if (chosen) AccentTint else Color.Transparent,
+                contentColor = if (chosen) MaterialTheme.colorScheme.onPrimaryContainer else Muted,
+            ),
+            shape = ControlShape, contentPadding = PaddingValues(horizontal = 12.dp),
+        ) {
+            if (vertical) {
+                PageMark(destination)
+                Spacer(Modifier.width(9.dp))
+            }
+            Text(destination.title, fontSize = 14.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium)
+            if (vertical) Spacer(Modifier.weight(1f))
+        }
+    }
+    if (vertical) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Page.entries.forEach { item(it) }
+    } else Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Page.entries.forEach { item(it) }
+    }
+}
+
+@Composable
+private fun PageMark(page: Page) {
+    val tint = LocalContentColor.current
+    Canvas(Modifier.size(17.dp)) {
+        val width = 1.4.dp.toPx()
+        when (page) {
+            Page.Timer -> {
+                drawCircle(tint, size.width * .40f, style = androidx.compose.ui.graphics.drawscope.Stroke(width))
+                drawLine(tint, center, Offset(size.width * .5f, size.height * .25f), width, StrokeCap.Round)
+                drawLine(tint, center, Offset(size.width * .68f, center.y), width, StrokeCap.Round)
+            }
+            Page.Journal -> {
+                for (column in 0..2) {
+                    val x = size.width * (.23f + .27f * column)
+                    drawLine(tint, Offset(x, size.height * (.62f - .19f * column)), Offset(x, size.height * .84f), width * 1.2f, StrokeCap.Round)
+                }
+            }
+            Page.Settings -> {
+                for (row in 0..1) {
+                    val y = size.height * (.34f + row * .32f)
+                    drawLine(tint, Offset(size.width * .13f, y), Offset(size.width * .87f, y), width, StrokeCap.Round)
+                    drawCircle(tint, width * 1.3f, Offset(size.width * (.38f + row * .24f), y))
+                }
+            }
         }
     }
 }
@@ -172,9 +197,9 @@ private fun Navigation(page: Page, select: (Page) -> Unit) {
 internal fun Heading(title: String, note: String? = null, compact: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(title, style = TextStyle(
-            fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal,
-            fontSize = if (compact) 36.sp else 48.sp,
-            lineHeight = if (compact) 41.sp else 54.sp, color = Ink,
+            fontWeight = FontWeight.SemiBold, letterSpacing = (-.7).sp,
+            fontSize = if (compact) 27.sp else 33.sp,
+            lineHeight = if (compact) 34.sp else 40.sp, color = Ink,
         ))
         if (note != null) Text(note, fontSize = 14.sp, color = Muted)
     }
@@ -201,7 +226,7 @@ internal fun TagButton(title: String, chosen: Boolean, action: () -> Unit, modif
     FilterChip(
         selected = chosen, onClick = action, label = { Text(title, maxLines = 1, fontSize = 13.sp) },
         modifier = modifier, shape = CircleShape,
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = SoftFern, selectedLabelColor = Fern),
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentTint, selectedLabelColor = Accent),
     )
 }
 
@@ -245,9 +270,10 @@ internal fun CategoryPicker(
         ) {
             Text(label, maxLines = 1)
             Spacer(Modifier.width(8.dp))
+            val tint = Accent
             Canvas(Modifier.size(8.dp, 5.dp)) {
-                drawLine(Fern, Offset.Zero, Offset(center.x, size.height), 1.25.dp.toPx(), StrokeCap.Round)
-                drawLine(Fern, Offset(center.x, size.height), Offset(size.width, 0f), 1.25.dp.toPx(), StrokeCap.Round)
+                drawLine(tint, Offset.Zero, Offset(center.x, size.height), 1.25.dp.toPx(), StrokeCap.Round)
+                drawLine(tint, Offset(center.x, size.height), Offset(size.width, 0f), 1.25.dp.toPx(), StrokeCap.Round)
             }
         }
     }

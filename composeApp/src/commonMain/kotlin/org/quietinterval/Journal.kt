@@ -12,6 +12,7 @@ import kotlin.time.Instant
 
 const val MINUTE_MS = 60_000L
 const val MAX_MINUTES = 720
+const val TIMER_STEP_MINUTES = 5
 
 @Serializable
 enum class BlockKind(val title: String) {
@@ -23,13 +24,19 @@ data class Preferences(
     val focusMinutes: Int = 25,
     val shortMinutes: Int = 5,
     val longMinutes: Int = 20,
-    val breathe: Boolean = true,
     val sound: Boolean = true,
+    val globalShortcuts: Boolean = true,
 ) {
     fun duration(kind: BlockKind): Int = when (kind) {
         BlockKind.Focus -> focusMinutes
         BlockKind.ShortBreak -> shortMinutes
         BlockKind.LongBreak -> longMinutes
+    }
+
+    fun withDuration(kind: BlockKind, minutes: Int): Preferences = when (kind) {
+        BlockKind.Focus -> copy(focusMinutes = minutes)
+        BlockKind.ShortBreak -> copy(shortMinutes = minutes)
+        BlockKind.LongBreak -> copy(longMinutes = minutes)
     }
 }
 
@@ -73,6 +80,9 @@ data class Entry(
 )
 
 @Serializable
+data class FocusSetup(val intention: String = "", val categoryId: String? = null)
+
+@Serializable
 data class Journal(
     val schemaVersion: Int = 1,
     val active: Block? = null,
@@ -80,14 +90,20 @@ data class Journal(
     val categories: List<Category> = emptyList(),
     val preferences: Preferences = Preferences(),
     val completedFocusBlocks: Int = 0,
-    val suggestedBreak: BlockKind? = null,
+    val lastFocus: FocusSetup? = null,
 ) {
     fun categoryName(id: String?): String =
         categories.firstOrNull { it.id == id }?.name ?: "Uncategorised"
 
-    fun recentIntentions(): List<Entry> =
-        entries.asReversed().filter { it.intention.isNotBlank() }
-            .distinctBy { it.intention }.take(4)
+    fun focusSetup(): FocusSetup =
+        lastFocus ?: active?.takeIf { it.kind == BlockKind.Focus }?.let { FocusSetup(it.intention, it.categoryId) }
+        ?: entries.lastOrNull()?.let { FocusSetup(it.intention, it.categoryId) } ?: FocusSetup()
+
+    fun nextPhase(from: BlockKind): BlockKind = when {
+        from != BlockKind.Focus -> BlockKind.Focus
+        (completedFocusBlocks + 1) % 4 == 0 -> BlockKind.LongBreak
+        else -> BlockKind.ShortBreak
+    }
 }
 
 interface SnapshotStore {
@@ -164,15 +180,15 @@ fun focusTime(milliseconds: Long): String {
 data class TimerFace(val label: String, val time: String, val progress: Float, val overtime: Boolean)
 
 fun Block.face(now: Long): TimerFace {
-    val left = targetMillis - elapsed(now)
-    val overtime = kind == BlockKind.Focus && left <= 0
+    val elapsed = elapsed(now)
+    val left = targetMillis - elapsed
+    val overtime = left <= 0
     val label = when {
-        runningSince == null -> "Paused"
+        runningSince == null -> if (overtime) "Paused in overtime" else "Paused"
         overtime -> "Overtime"
-        left <= 0 -> "Break complete"
         else -> kind.title
     }
     val time = if (overtime) "+${timerText(-left)}" else timerText(left, roundUp = true)
-    val progress = (elapsed(now).toDouble() / targetMillis).coerceIn(0.0, 1.0).toFloat()
+    val progress = if (overtime) 1f else (elapsed.toDouble() / targetMillis).toFloat()
     return TimerFace(label, time, progress, overtime)
 }

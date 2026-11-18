@@ -11,7 +11,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,7 +74,7 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
                         modifier = Modifier.semantics { contentDescription = "Next period" },
                     ) { Text("›", fontSize = 25.sp) }
                 }
-                Text(focusTime(report.totalMillis), fontFamily = FontFamily.Serif, fontSize = 43.sp, color = Ink)
+                Text(focusTime(report.totalMillis), fontWeight = FontWeight.SemiBold, fontSize = 43.sp, color = Ink)
                 Text("${report.count} ${if (report.count == 1) "focus block" else "focus blocks"}", color = Muted, fontSize = 13.sp)
             }
             TimeChart(report)
@@ -111,8 +110,8 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
                             }
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(focusTime(entry.focusedMillis), color = Fern, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            if (entry.overtimeMillis > 0) Text("+${focusTime(entry.overtimeMillis)} overtime", color = Rose, fontSize = 11.sp)
+                            Text(focusTime(entry.focusedMillis), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            if (entry.overtimeMillis > 0) Text("+${focusTime(entry.overtimeMillis)} overtime", color = OvertimeAccent, fontSize = 11.sp)
                             TextButton(onClick = { editing = entry }) { Text("Edit") }
                         }
                     }
@@ -167,7 +166,7 @@ private fun TimeChart(report: Report) {
                 ) {
                     Box(
                         Modifier.fillMaxWidth().height((3 + 78 * ratio).dp).clip(RoundedCornerShape(5.dp))
-                            .background(if (ratio == 0f) Line else Fern.copy(alpha = .58f + .42f * ratio)),
+                            .background(if (ratio == 0f) Line else Accent.copy(alpha = .58f + .42f * ratio)),
                     )
                 }
             }

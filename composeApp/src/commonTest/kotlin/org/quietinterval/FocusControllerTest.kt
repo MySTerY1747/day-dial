@@ -64,10 +64,10 @@ class FocusControllerTest {
         restored.refresh()
         assertEquals(1, f.notices.sent.size)
 
-        restored.discard(restored.journal.value.active!!.id)
+        restored.cancelPhase(restored.journal.value.active!!.id)
         restored.start(BlockKind.ShortBreak, 1)
         f.step(70_000)
-        assertEquals("Break complete", f.launch().journal.value.active?.face(f.now)?.label)
+        assertEquals("+00:10", f.launch().journal.value.active?.face(f.now)?.time)
         assertEquals(1, f.notices.sent.size)
     }
 
@@ -101,58 +101,120 @@ class FocusControllerTest {
         timer.start(BlockKind.Focus, 1)
         val first = assertNotNull(f.notices.pending)
         f.step(10_000)
-        assertFalse(timer.changeTarget(0))
-        assertTrue(timer.changeTarget(2))
+        assertTrue(timer.adjustActiveTime(add = true))
         val second = assertNotNull(f.notices.pending)
-        assertEquals(first.atMillis + MINUTE_MS, second.atMillis)
+        assertEquals(first.atMillis + 5 * MINUTE_MS, second.atMillis)
         f.step(50_000)
         timer.systemDeadline(first.blockId, first.atMillis)
         assertTrue(f.notices.sent.isEmpty())
-        f.step(60_000)
+        f.step(5 * MINUTE_MS)
         timer.refresh(foregroundAlert = true)
         timer.systemDeadline(second.blockId, second.atMillis)
         assertEquals(listOf(second), f.notices.sent)
     }
 
-    @Test fun shorteningAnActiveTimerAcrossZeroAlertsOnce() {
-        val f = Fixture(native = true)
-        val timer = f.launch()
-        timer.start(BlockKind.Focus, 25)
-        f.step(90_000)
-        assertTrue(timer.changeTarget(1))
-        assertEquals("+00:30", timer.journal.value.active?.face(f.now)?.time)
-        assertEquals(1, f.notices.sent.size)
-        f.step(1_000)
-        timer.togglePause()
-        timer.togglePause()
-        assertEquals(1, f.notices.sent.size)
+    @Test fun crossingZeroManuallyIsSilentForFocusAndBreaks() {
+        for (kind in BlockKind.entries) {
+            val f = Fixture(native = true)
+            val timer = f.launch()
+            assertTrue(timer.start(kind, 20))
+            val original = assertNotNull(f.notices.pending)
+            f.step(18 * MINUTE_MS)
+            assertTrue(timer.adjustActiveTime(add = false))
+            assertEquals("+03:00", timer.journal.value.active?.face(f.now)?.time)
+            assertNull(f.notices.pending)
+            f.step(2 * MINUTE_MS)
+            timer.systemDeadline(original.blockId, original.atMillis)
+            timer.refresh(foregroundAlert = true)
+            timer.togglePause()
+            assertEquals("Paused in overtime", timer.journal.value.active?.face(f.now)?.label)
+            timer.togglePause()
+            timer.refresh(foregroundAlert = true)
+            assertTrue(f.notices.sent.isEmpty())
+        }
     }
 
-    @Test fun breaksAndDiscardsNeverCountAndFourthSavedBlockSuggestsLongBreak() {
+    @Test fun extendingDeepOvertimeGivesFiveFreshMinutesEvenWhilePaused() {
+        for (kind in BlockKind.entries) {
+            val f = Fixture()
+            val timer = f.launch()
+            timer.start(kind, 20)
+            f.step(32 * MINUTE_MS + 347)
+            assertEquals("+12:00", timer.journal.value.active?.face(f.now)?.time)
+            timer.togglePause()
+            assertTrue(timer.adjustActiveTime(add = true))
+            assertNull(f.notices.pending)
+            f.step(30 * MINUTE_MS)
+            assertEquals("05:00", timer.journal.value.active?.face(f.now)?.time)
+            timer.togglePause()
+            assertEquals(f.now + 5 * MINUTE_MS, f.notices.pending?.atMillis)
+            f.step(5 * MINUTE_MS)
+            timer.refresh()
+            timer.refresh()
+            assertEquals(1, f.notices.sent.size)
+        }
+    }
+
+    @Test fun shorteningAOneMinuteBlockClampsAtZeroAndKeepsItAdjustable() {
         val f = Fixture()
         val timer = f.launch()
-        timer.start(BlockKind.LongBreak, 1)
-        f.step(60_000)
-        timer.refresh()
-        val rest = assertNotNull(timer.journal.value.active)
-        assertEquals("Break complete", rest.face(f.now).label)
-        assertNull(timer.finish(rest.id))
-        timer.discard(rest.id)
         timer.start(BlockKind.Focus, 1)
-        timer.discard(timer.journal.value.active!!.id)
+        assertTrue(timer.adjustActiveTime(add = false))
+        val block = assertNotNull(timer.journal.value.active)
+        assertEquals(0, block.targetMillis)
+        assertEquals(1f, block.face(f.now).progress)
+        assertEquals("+00:00", block.face(f.now).time)
+        assertTrue(timer.adjustActiveTime(add = true))
+        assertEquals("05:00", timer.journal.value.active?.face(f.now)?.time)
+    }
+
+    @Test fun finishingAlternatesPhasesAndCancelStopsWithoutSavingAFocusBlock() {
+        val f = Fixture()
+        val timer = f.launch()
+        timer.start(BlockKind.Focus, 19, "Read")
+        val cancelled = assertNotNull(timer.journal.value.active)
+        timer.cancelPhase(cancelled.id)
+        assertNull(timer.journal.value.active)
         assertEquals(0, timer.journal.value.completedFocusBlocks)
+
+        timer.start(BlockKind.Focus)
         repeat(4) {
-            timer.start(BlockKind.Focus, 1)
+            val focus = assertNotNull(timer.journal.value.active)
+            assertEquals(BlockKind.Focus, focus.kind)
+            assertEquals("Read", focus.intention)
+            assertEquals(19 * MINUTE_MS, focus.targetMillis)
             f.step(5_000)
-            timer.finish(timer.journal.value.active!!.id)
-            assertEquals(
-                if (it == 3) BlockKind.LongBreak else BlockKind.ShortBreak,
-                timer.journal.value.suggestedBreak,
-            )
+            timer.adjustActiveTime(add = true)
+            timer.finishPhase(focus.id)
+            timer.finishPhase(focus.id)
+            val rest = assertNotNull(timer.journal.value.active)
+            assertEquals(if (it == 3) BlockKind.LongBreak else BlockKind.ShortBreak, rest.kind)
+            assertEquals(it + 1, timer.journal.value.entries.size)
+            assertEquals(rest.id, f.launch().journal.value.active?.id)
+            if (it == 3) timer.cancelPhase(rest.id) else timer.finishPhase(rest.id)
         }
+        assertNull(timer.journal.value.active)
+        assertNull(f.notices.pending)
         assertEquals(4, timer.journal.value.entries.size)
-        timer.dismissBreak()
-        assertNull(timer.journal.value.suggestedBreak)
+    }
+
+    @Test fun preUpgradeJournalKeepsTimingPreferencesAndCanStartWithLastIntention() {
+        val saved = """{
+          "schemaVersion":1,
+          "preferences":{"focusMinutes":19,"shortMinutes":7,"longMinutes":22,"breathe":true,"sound":false},
+          "suggestedBreak":"ShortBreak",
+          "entries":[
+            {"id":"legacy","startedAt":1000,"startedDay":"1970-01-01","endedAt":17000,"focusedMillis":16000,
+             "overtimeMillis":0,"intention":"Write by hand","categoryId":null,"note":"Keep me"}
+          ]
+        }"""
+        val timer = FocusController(MemoryStore(saved))
+        assertTrue(timer.ready.value)
+        assertEquals("Keep me", timer.journal.value.entries.single().note)
+        assertTrue(timer.start(BlockKind.Focus))
+        assertEquals("Write by hand", timer.journal.value.active?.intention)
+        assertEquals(19 * MINUTE_MS, timer.journal.value.active?.targetMillis)
+        assertFalse(timer.journal.value.preferences.sound)
     }
 
     @Test fun analyticsUseLocalStartDateAndChangeAfterEditsAndDeletion() {

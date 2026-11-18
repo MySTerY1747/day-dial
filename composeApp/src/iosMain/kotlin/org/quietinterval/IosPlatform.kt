@@ -91,8 +91,8 @@ private class IosAlerts : Alerts {
     private fun add(deadline: Deadline, trigger: UNNotificationTrigger?) {
         val focus = deadline.kind == BlockKind.Focus
         val content = UNMutableNotificationContent().apply {
-            setTitle(if (focus) "Focus target reached" else "Break complete")
-            setBody(if (focus) "You’re in overtime." else "Ready for your next focus block?")
+            setTitle(if (focus) "Focus target reached" else "Break target reached")
+            setBody("You’re in overtime. Finish when you’re ready.")
             if (deadline.sound) setSound(UNNotificationSound.defaultSound)
         }
         val request = UNNotificationRequest.requestWithIdentifier("quiet-interval-deadline", content, trigger)

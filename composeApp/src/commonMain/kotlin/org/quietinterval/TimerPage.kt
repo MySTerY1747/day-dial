@@ -2,6 +2,7 @@ package org.quietinterval
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,327 +12,300 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TimerPage(
-    controller: FocusController, journal: Journal, now: Long, today: LocalDate, wide: Boolean, openJournal: () -> Unit,
-) {
+internal fun TimerPage(controller: FocusController, journal: Journal, now: Long, today: LocalDate, wide: Boolean) {
     val active = journal.active
-    var kind by remember { mutableStateOf(BlockKind.Focus) }
-    var minutes by remember(kind, journal.preferences) { mutableStateOf(journal.preferences.duration(kind)) }
-    var intention by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf<String?>(null) }
-    var breathe by remember { mutableStateOf(false) }
-    var adjust by remember { mutableStateOf(false) }
-    var discard by remember { mutableStateOf(false) }
-    var reflecting by remember { mutableStateOf<Entry?>(null) }
+    var selected by remember { mutableStateOf(BlockKind.Focus) }
+    var details by remember { mutableStateOf(false) }
+    var exactDuration by remember(active?.id) { mutableStateOf(false) }
+    val kind = active?.kind ?: selected
+    val minutes = journal.preferences.duration(selected)
+    val face = active?.face(now) ?: TimerFace("Ready", timerText(minutes * MINUTE_MS), 0f, false)
+    val next = journal.nextPhase(kind)
+    val todayReport = remember(journal.entries, today) { journal.report(today, Period.Day) }
 
-    val face = active?.face(now) ?: TimerFace(kind.title, timerText(minutes * MINUTE_MS), 0f, false)
-    val start = {
-        if (kind == BlockKind.Focus && journal.preferences.breathe) {
-            breathe = true
-        } else {
-            controller.start(kind, minutes, intention, category)
-        }
-        Unit
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Heading("Timer", compact = !wide)
+        Text("Today  ${focusTime(todayReport.totalMillis)}", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
-    val finish = {
-        if (active != null) {
-            if (active.kind == BlockKind.Focus) {
-                controller.finish(active.id)?.let { reflecting = it }
-            } else {
-                controller.discard(active.id)
-                kind = BlockKind.Focus
+
+    if (active == null) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            BlockKind.entries.forEach { option ->
+                TagButton(option.title, option == selected, {
+                    selected = option
+                    exactDuration = false
+                }, Modifier.testTag("mode-${option.name}"))
             }
         }
     }
 
-    val setUp: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            OutlinedTextField(
-                value = intention, onValueChange = { intention = it.take(160) },
-                modifier = Modifier.fillMaxWidth().testTag("intention"),
-                label = { Text("What will you work on?") },
-                placeholder = { Text("e.g. Outline the next chapter") }, singleLine = true,
-                shape = ControlShape,
-            )
-            CategoryPicker(journal.categories.filterNot { it.archived }, category, { category = it })
-            val recent = journal.recentIntentions()
-            if (recent.isNotEmpty()) {
-                Text("Recent intentions", fontSize = 12.sp, color = Muted, fontWeight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    recent.forEach { entry ->
-                        TagButton(entry.intention.take(30), entry.intention == intention, {
-                            intention = entry.intention
-                            category = entry.categoryId
-                        })
+    val colors = MaterialTheme.colorScheme
+    val tint = when {
+        face.overtime -> OvertimeTint
+        kind != BlockKind.Focus -> colors.tertiaryContainer
+        else -> AccentTint
+    }
+    val accent = when {
+        face.overtime -> OvertimeAccent
+        kind != BlockKind.Focus -> colors.tertiary
+        else -> Accent
+    }
+    val graphicEdge = lerp(Line, accent, .25f)
+
+    BoxWithConstraints(Modifier.fillMaxWidth().clip(CardShape)) {
+        val spacious = maxWidth >= 550.dp
+        val small = maxWidth < 350.dp
+        val side = if (spacious) 70.dp else if (small) 47.dp else 52.dp
+        Box(
+            Modifier.fillMaxWidth()
+                .background(Brush.linearGradient(listOf(tint, SurfaceColor, SurfaceColor)))
+                .border(1.dp, graphicEdge, CardShape),
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                val halo = Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = .13f), Color.Transparent),
+                    center = Offset(size.width * .88f, size.height * .05f),
+                    radius = size.width * .52f,
+                )
+                drawRect(halo)
+                if (spacious) {
+                    repeat(3) { line ->
+                        val x = size.width * (.82f + line * .048f)
+                        drawLine(
+                            accent.copy(alpha = .10f), Offset(x, 0f),
+                            Offset(x - size.width * .20f, size.height),
+                            1.dp.toPx(),
+                        )
                     }
                 }
             }
-        }
-    }
-
-    Heading("Focus timer", "${weekdayName(today.dayOfWeek)}, ${today.day} ${monthName(today.month)}", !wide)
-
-    val timer: @Composable () -> Unit = {
-        Panel(Modifier.fillMaxWidth()) {
             Column(
-                Modifier.fillMaxWidth().padding(vertical = if (wide) 4.dp else 0.dp),
+                Modifier.fillMaxWidth().padding(horizontal = if (spacious) 30.dp else 13.dp)
+                    .padding(top = if (spacious) 24.dp else 17.dp, bottom = if (spacious) 27.dp else 19.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(if (wide) 14.dp else 11.dp),
+                verticalArrangement = Arrangement.spacedBy(if (spacious) 20.dp else 14.dp),
             ) {
-                if (active == null) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        BlockKind.entries.forEach { mode ->
-                            TagButton(mode.title, mode == kind, { kind = mode })
-                        }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.clip(CircleShape).background(tint)
+                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
+                        Text(kind.title, color = accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
-                    if (!wide && kind == BlockKind.Focus) setUp()
-                } else if (active.kind == BlockKind.Focus) {
-                    Text(active.intention.ifBlank { "Untitled focus" }, fontSize = 19.sp, color = Ink, fontWeight = FontWeight.Medium)
-                } else {
-                    Text(active.kind.title, fontSize = 19.sp, color = Ink, fontWeight = FontWeight.Medium)
+                    if (active != null) {
+                        Text(
+                            if (face.label == kind.title) "Running" else face.label,
+                            Modifier.padding(start = 9.dp), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (spacious && active != null) Text("Next · ${next.title}", color = Muted, fontSize = 13.sp)
                 }
 
-                TimerDial(face, wide)
+                Column(
+                    Modifier.widthIn(max = 660.dp).fillMaxWidth()
+                        .padding(vertical = if (spacious) 10.dp else 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(if (spacious) 13.dp else 9.dp),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = if (spacious) 12.dp else 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (spacious) 18.dp else 4.dp),
+                    ) {
+                        TimeNudge(false, side, active != null || minutes > 1) {
+                            if (active != null) controller.adjustActiveTime(add = false)
+                            else controller.setStartingDuration(selected, (minutes - TIMER_STEP_MINUTES).coerceAtLeast(1))
+                        }
+                        val largeDigits = face.time.length <= 6
+                        val digitSize = when {
+                            spacious && largeDigits -> 115
+                            spacious -> 83
+                            small && largeDigits -> 50
+                            small -> 37
+                            largeDigits -> 61
+                            else -> 44
+                        }
+                        Text(
+                            face.time,
+                            Modifier.weight(1f).testTag("timer-value").semantics {
+                                contentDescription = "${face.label}, ${face.time}"
+                            },
+                            style = TextStyle(
+                                color = Ink, fontSize = digitSize.sp, lineHeight = (digitSize + 5).sp,
+                                fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum",
+                                letterSpacing = (if (spacious) -5 else -2).sp, textAlign = TextAlign.Center,
+                            ),
+                            maxLines = 1,
+                        )
+                        TimeNudge(true, side, active != null || minutes < MAX_MINUTES) {
+                            if (active != null) controller.adjustActiveTime(add = true)
+                            else controller.setStartingDuration(selected, (minutes + TIMER_STEP_MINUTES).coerceAtMost(MAX_MINUTES))
+                        }
+                    }
+                    val track = lerp(Line, accent, .12f)
+                    Box(Modifier.fillMaxWidth(.79f).height(6.dp).clip(CircleShape).background(track)) {
+                        if (face.progress > 0f) {
+                            Box(Modifier.fillMaxWidth(face.progress).fillMaxHeight().clip(CircleShape).background(accent))
+                        }
+                    }
+                    if (active == null) {
+                        if (!exactDuration) {
+                            TextButton(
+                                onClick = { exactDuration = true }, modifier = Modifier.testTag("set-duration"),
+                            ) { Text("Set duration", color = Muted, fontSize = 13.sp) }
+                        }
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth(.84f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text("${focusTime(active.elapsed(now))} elapsed", color = Muted, fontSize = 12.sp)
+                            Text(
+                                "${focusTime(active.targetMillis)} target", color = Muted, fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
 
                 if (active == null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        OutlinedButton(
-                            onClick = { minutes = (minutes - 5).coerceAtLeast(1) },
-                            shape = CircleShape, modifier = Modifier.defaultMinSize(minHeight = 44.dp),
-                        ) { Text("−5 min") }
-                        TextButton(onClick = { adjust = true }, modifier = Modifier.testTag("duration")) {
-                            Text("$minutes min", color = Fern, fontWeight = FontWeight.SemiBold)
-                        }
-                        OutlinedButton(
-                            onClick = { minutes = (minutes + 5).coerceAtMost(MAX_MINUTES) },
-                            shape = CircleShape, modifier = Modifier.defaultMinSize(minHeight = 44.dp),
-                        ) { Text("+5 min") }
-                    }
                     Primary(
                         if (kind == BlockKind.Focus) "Start focus" else "Start break",
-                        start, Modifier.widthIn(max = 320.dp).fillMaxWidth().testTag("start"),
+                        { controller.start(kind) },
+                        Modifier.widthIn(max = 260.dp).fillMaxWidth().testTag("start"),
                     )
                 } else {
-                    val done = active.kind != BlockKind.Focus && active.expired(now)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!done) Secondary(
-                            if (active.runningSince == null) "Resume" else "Pause",
-                            controller::togglePause, Modifier.weight(1f, fill = false).testTag("pause-resume"),
-                        )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Primary(
-                            if (active.kind == BlockKind.Focus) "Finish focus" else if (done) "Done" else "End break",
-                            finish, Modifier.weight(1f, fill = false).testTag("finish"),
+                            if (kind == BlockKind.Focus) "Finish focus" else "Finish break",
+                            { controller.finishPhase(active.id) },
+                            Modifier.testTag("finish"),
                         )
+                        Secondary(
+                            if (active.runningSince == null) "Resume" else "Pause",
+                            controller::togglePause, Modifier.testTag("pause-resume"),
+                        )
+                        TextButton(
+                            onClick = { controller.cancelPhase(active.id) },
+                            modifier = Modifier.heightIn(min = 45.dp).testTag("cancel-phase"),
+                        ) { Text("Cancel", color = Muted) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (!done) TextButton(onClick = { adjust = true }) { Text("Adjust duration") }
-                        if (active.kind == BlockKind.Focus) TextButton(onClick = { discard = true }) { Text("Discard") }
-                    }
+                    if (!spacious) Text("Next · ${next.title}", color = Muted, fontSize = 13.sp)
                 }
             }
         }
     }
 
-    val details: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-            val nextBreak = journal.suggestedBreak
-            if (active == null && nextBreak != null) {
-                Panel(Modifier.fillMaxWidth()) {
-                    PanelTitle("Focus saved", "${journal.preferences.duration(nextBreak)} min · ${nextBreak.title}")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Primary("Start break", { controller.start(nextBreak, journal.preferences.duration(nextBreak)) })
-                        TextButton(onClick = controller::dismissBreak) { Text("Skip break") }
-                    }
-                    journal.entries.lastOrNull()?.let { last ->
-                        TextButton(onClick = {
-                            intention = last.intention
-                            category = last.categoryId
-                            if (journal.preferences.breathe) {
-                                kind = BlockKind.Focus
-                                minutes = journal.preferences.focusMinutes
-                                breathe = true
-                            } else controller.start(BlockKind.Focus, journal.preferences.focusMinutes, intention, category)
-                        }) { Text("Repeat last focus") }
-                    }
-                }
-            }
-            if (active?.kind == BlockKind.Focus) {
-                Panel(Modifier.fillMaxWidth()) {
-                    PanelTitle("Session notes")
-                    OutlinedTextField(
-                        value = active.note, onValueChange = { controller.saveDraft(it) },
-                        modifier = Modifier.fillMaxWidth().testTag("focus-note"), minLines = 3, maxLines = 7,
-                        placeholder = { Text("What’s worth remembering?") },
-                    )
-                }
-            } else if (active == null && wide && kind == BlockKind.Focus) {
-                Panel(Modifier.fillMaxWidth()) {
-                    PanelTitle("Intention")
-                    setUp()
-                }
-            }
-            val report = remember(journal.entries, today) { journal.report(today, Period.Day) }
-            Panel(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Today’s focus", fontSize = 14.sp, color = Muted, fontWeight = FontWeight.Medium)
-                        Text(focusTime(report.totalMillis), fontFamily = FontFamily.Serif, fontSize = 40.sp, color = Ink)
-                        Text("${report.count} ${if (report.count == 1) "focus block" else "focus blocks"}", fontSize = 13.sp, color = Muted)
-                    }
-                    TextButton(onClick = openJournal) { Text("View journal") }
-                }
-            }
+    if (exactDuration) {
+        val current = active?.targetMillis?.div(MINUTE_MS)?.coerceIn(1, MAX_MINUTES.toLong())?.toInt() ?: minutes
+        EditDuration(current, active != null, { exactDuration = false }) {
+            val saved = if (active == null) controller.setStartingDuration(selected, it) else controller.setActiveTarget(it)
+            if (saved) exactDuration = false
         }
     }
 
-    val showInlineEditor = LocalInlineEditors.current && (breathe || adjust || discard || reflecting != null)
-    if (!showInlineEditor) {
-        if (wide) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(17.dp)) {
-                Box(Modifier.weight(1.45f)) { timer() }
-                Box(Modifier.weight(1f)) { details() }
-            }
-        } else {
-            timer()
-            details()
-        }
-    }
-
-    if (breathe) {
-        val startFocus: () -> Unit = {
-            breathe = false
-            controller.start(BlockKind.Focus, minutes, intention, category)
-        }
-        LaunchedEffect(Unit) {
-            delay(5_000)
-            startFocus()
-        }
-        EditorPrompt(
-            onDismissRequest = { breathe = false },
-            title = { Text("Take a breath") },
-            text = { Text("Breathe in slowly, then let it out.") },
-            confirmButton = { Button(onClick = startFocus) { Text("Start now") } },
-            dismissButton = { TextButton(onClick = { breathe = false }) { Text("Cancel") } },
-        )
-    }
-
-    if (adjust) {
-        val current = active?.targetMillis?.div(MINUTE_MS)?.toInt() ?: minutes
-        DurationDialog(current, { adjust = false }) {
-            if (active == null) {
-                minutes = it
-                adjust = false
-            } else if (controller.changeTarget(it)) adjust = false
-        }
-    }
-
-    if (discard && active != null) Confirm(
-        "Discard this focus block?", "The time and notes from this block will be cleared.", "Discard",
-        { discard = false }, { controller.discard(active.id); discard = false },
-    )
-
-    reflecting?.let { entry ->
-        var note by remember(entry.id) { mutableStateOf(entry.note) }
-        EditorPrompt(
-            onDismissRequest = { reflecting = null },
-            title = { Text("Reflect on your focus") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("${focusTime(entry.focusedMillis)} saved to your journal.")
-                    OutlinedTextField(
-                        note, { note = it.take(20_000) }, Modifier.fillMaxWidth(),
-                        placeholder = { Text("What did you get done?") }, minLines = 3, maxLines = 6,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (controller.updateEntry(entry.id, entry.intention, entry.categoryId, note)) reflecting = null
-                }) { Text("Save reflection") }
-            },
-            dismissButton = { TextButton(onClick = { reflecting = null }) { Text("Skip reflection") } },
-        )
-    }
-}
-
-@Composable
-private fun TimerDial(face: TimerFace, wide: Boolean) {
-    val accent = if (face.overtime) Rose else Fern
-    Box(
-        Modifier.size(if (wide) 282.dp else 238.dp).testTag("timer-dial"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val radius = size.minDimension / 2
-            drawCircle(if (face.overtime) SoftRose.copy(alpha = .42f) else SoftFern.copy(alpha = .35f), radius * .83f)
-            repeat(60) { tick ->
-                val angle = tick * PI / 30 - PI / 2
-                val vector = Offset(cos(angle).toFloat(), sin(angle).toFloat())
-                val isFive = tick % 5 == 0
-                drawLine(
-                    if (isFive) Muted.copy(alpha = .65f) else Line,
-                    center + vector * (radius * if (isFive) .894f else .917f),
-                    center + vector * (radius * .95f),
-                    strokeWidth = if (isFive) 1.7.dp.toPx() else 1.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
-            }
-            val arcRadius = radius * .842f
-            val arcSize = Size(arcRadius * 2, arcRadius * 2)
-            val arcOrigin = center - Offset(arcRadius, arcRadius)
-            drawCircle(Line, arcRadius, style = Stroke(2.dp.toPx()))
-            if (face.progress > 0f) drawArc(
-                accent, -90f, face.progress * 360f, false, arcOrigin, arcSize,
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-            )
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "${face.label}, ${face.time}" },
+    Panel(Modifier.fillMaxWidth()) {
+        val setup = journal.focusSetup()
+        TextButton(
+            onClick = { details = !details },
+            modifier = Modifier.fillMaxWidth().testTag("toggle-details"),
+            shape = ControlShape, contentPadding = PaddingValues(horizontal = 0.dp),
         ) {
-            Box(Modifier.clip(CircleShape).background(if (face.overtime) SoftRose else SoftFern).padding(horizontal = 12.dp, vertical = 4.dp)) {
-                Text(face.label, fontSize = 13.sp, color = accent, fontWeight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(7.dp))
-            Text(
-                face.time, color = Ink, fontFamily = FontFamily.Monospace,
-                fontSize = if (face.time.length > 6) 37.sp else if (wide) 57.sp else 48.sp,
-                lineHeight = 64.sp, letterSpacing = (-2).sp, maxLines = 1,
+            Text("Session details", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text(if (details) "Hide" else "Show", color = Muted, fontSize = 13.sp)
+        }
+        if (details) {
+            val liveFocus = active?.takeIf { it.kind == BlockKind.Focus }
+            val title = liveFocus?.intention ?: setup.intention
+            val category = liveFocus?.categoryId ?: setup.categoryId
+            OutlinedTextField(
+                value = title, onValueChange = { controller.setFocusSetup(it, category) },
+                modifier = Modifier.fillMaxWidth().testTag("intention"),
+                label = { Text(if (active != null && liveFocus == null) "Next focus intention" else "Intention") },
+                singleLine = true, shape = ControlShape,
             )
+            CategoryPicker(journal.categories.filterNot { it.archived }, category, { controller.setFocusSetup(title, it) })
+            if (active != null && !exactDuration) TextButton(onClick = { exactDuration = true }) { Text("Set exact target") }
+            if (liveFocus != null) {
+                NoteField(liveFocus.note, "Notes") { controller.saveDraft(it) }
+            } else if (active != null) {
+                journal.entries.lastOrNull()?.let { entry ->
+                    NoteField(entry.note, "Last focus notes") {
+                        controller.updateEntry(entry.id, entry.intention, entry.categoryId, it)
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun DurationDialog(minutes: Int, close: () -> Unit, save: (Int) -> Unit) {
-    var text by remember { mutableStateOf(minutes.toString()) }
-    val valid = text.toIntOrNull()?.takeIf { it in 1..MAX_MINUTES }
-    EditorPrompt(
-        onDismissRequest = close,
-        title = { Text("Set duration") },
-        text = { MinuteField("Minutes", text, { text = it }, Modifier.fillMaxWidth().testTag("duration-input")) },
-        confirmButton = { TextButton(enabled = valid != null, onClick = { valid?.let(save) }) { Text("Apply") } },
-        dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
+private fun TimeNudge(add: Boolean, width: Dp, enabled: Boolean, action: () -> Unit) {
+    val tint = if (enabled) Accent else Muted
+    FilledTonalButton(
+        onClick = action, enabled = enabled,
+        modifier = Modifier.width(width).height(if (width >= 65.dp) 69.dp else 55.dp)
+            .testTag(if (add) "add-time" else "subtract-time")
+            .semantics { contentDescription = if (add) "Add five minutes" else "Subtract five minutes" },
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = SurfaceColor, contentColor = Ink),
+        shape = ControlShape, contentPadding = PaddingValues(0.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Canvas(Modifier.size(17.dp)) {
+                val stroke = 1.8.dp.toPx()
+                drawLine(tint, Offset(1.dp.toPx(), center.y), Offset(size.width - 1.dp.toPx(), center.y), stroke, StrokeCap.Round)
+                if (add) drawLine(tint, Offset(center.x, 1.dp.toPx()), Offset(center.x, size.height - 1.dp.toPx()), stroke, StrokeCap.Round)
+            }
+            Text("5 min", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun NoteField(note: String, label: String, update: (String) -> Unit) {
+    OutlinedTextField(
+        note, update, Modifier.fillMaxWidth().testTag("focus-note"),
+        label = { Text(label) }, minLines = 2, maxLines = 5, shape = ControlShape,
     )
+}
+
+@Composable
+private fun EditDuration(minutes: Int, isActive: Boolean, close: () -> Unit, save: (Int) -> Unit) {
+    var text by remember { mutableStateOf(minutes.toString()) }
+    val value = text.toIntOrNull()?.takeIf { it in 1..MAX_MINUTES }
+    Panel(Modifier.widthIn(max = 390.dp).fillMaxWidth()) {
+        PanelTitle(if (isActive) "Set exact target" else "Set starting duration")
+        MinuteField("Minutes", text, { text = it }, Modifier.fillMaxWidth().testTag("duration-input"))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Primary("Apply", { value?.let(save) }, enabled = value != null)
+            TextButton(onClick = close) { Text("Cancel") }
+        }
+    }
 }
 
 @Composable

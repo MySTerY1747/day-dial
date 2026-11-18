@@ -110,8 +110,8 @@ private class AndroidAlerts(private val context: Context) : Alerts {
         val icon = context.applicationInfo.icon.takeIf { it != 0 } ?: android.R.drawable.ic_dialog_info
         notifications.notify(1, Notification.Builder(context, channel)
             .setSmallIcon(icon)
-            .setContentTitle(if (focus) "Focus target reached" else "Break complete")
-            .setContentText(if (focus) "You’re in overtime." else "Ready for your next focus block?")
+            .setContentTitle(if (focus) "Focus target reached" else "Break target reached")
+            .setContentText("You’re in overtime. Finish when you’re ready.")
             .setContentIntent(launch)
             .setAutoCancel(true)
             .build())

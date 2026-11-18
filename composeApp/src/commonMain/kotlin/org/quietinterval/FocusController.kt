@@ -56,23 +56,53 @@ class FocusController(
         synchronizeAlert()
     }
 
-    @OptIn(ExperimentalUuidApi::class)
-    fun start(kind: BlockKind, minutes: Int, intention: String = "", categoryId: String? = null): Boolean {
+    fun start(
+        kind: BlockKind,
+        minutes: Int = data.value.preferences.duration(kind),
+        intention: String = data.value.focusSetup().intention,
+        categoryId: String? = data.value.focusSetup().categoryId,
+    ): Boolean {
         val current = data.value
         if (current.active != null || minutes !in 1..MAX_MINUTES) return false
-        val at = clock()
-        val validCategory = current.categories.firstOrNull { it.id == categoryId && !it.archived }
-        val block = Block(
+        val focus = validSetup(intention, categoryId)
+        return save(current.copy(
+            active = newBlock(kind, clock(), minutes, focus),
+            preferences = current.preferences.withDuration(kind, minutes),
+            lastFocus = if (kind == BlockKind.Focus) focus else current.focusSetup(),
+        ))
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
+    private fun newBlock(kind: BlockKind, at: Long, minutes: Int, focus: FocusSetup): Block {
+        return Block(
             id = Uuid.random().toString(),
             kind = kind,
             startedAt = at,
             startedDay = localDay(at, zone()).toString(),
             runningSince = at,
             targetMillis = minutes * MINUTE_MS,
-            intention = if (kind == BlockKind.Focus) intention.trim().take(160) else "",
-            categoryId = if (kind == BlockKind.Focus) validCategory?.id else null,
+            intention = if (kind == BlockKind.Focus) focus.intention else "",
+            categoryId = if (kind == BlockKind.Focus) focus.categoryId else null,
         )
-        return save(current.copy(active = block, suggestedBreak = null))
+    }
+
+    private fun validSetup(intention: String, categoryId: String?): FocusSetup {
+        val category = data.value.categories.firstOrNull { it.id == categoryId && !it.archived }
+        return FocusSetup(intention.trim().take(160), category?.id)
+    }
+
+    fun setFocusSetup(intention: String, categoryId: String?): Boolean {
+        val current = data.value
+        val focus = validSetup(intention, categoryId).copy(intention = intention.take(160))
+        val active = current.active?.let { block ->
+            if (block.kind == BlockKind.Focus) block.copy(intention = focus.intention, categoryId = focus.categoryId)
+            else block
+        }
+        return save(current.copy(active = active, lastFocus = focus))
+    }
+
+    fun setStartingDuration(kind: BlockKind, minutes: Int): Boolean {
+        return savePreferences(data.value.preferences.withDuration(kind, minutes))
     }
 
     fun refresh(restoring: Boolean = false, foregroundAlert: Boolean = false) {
@@ -96,36 +126,56 @@ class FocusController(
     fun togglePause() {
         val block = data.value.active ?: return
         val at = clock()
-        if (block.kind != BlockKind.Focus && block.expired(at)) return
         val next = if (block.runningSince == null) {
             block.copy(runningSince = at)
         } else {
-            block.copy(carriedMillis = block.elapsed(at), runningSince = null)
+            val elapsed = block.elapsed(at)
+            block.copy(carriedMillis = elapsed, runningSince = null, announced = block.announced || elapsed >= block.targetMillis)
         }
-        if (replaceBlock(next) && next.runningSince != null && next.expired(at)) {
-            pendingDeadline()?.let { claim(it, deliver = true) }
-        }
+        replaceBlock(next)
     }
 
-    fun changeTarget(minutes: Int): Boolean {
+    fun adjustActiveTime(add: Boolean): Boolean {
+        val block = data.value.active ?: return false
+        val elapsed = block.elapsed(clock())
+        val step = TIMER_STEP_MINUTES * MINUTE_MS
+        val target = when {
+            !add -> (block.targetMillis - step).coerceAtLeast(0)
+            elapsed >= block.targetMillis -> elapsed + step
+            else -> block.targetMillis + step
+        }
+        return setTarget(block, target, elapsed)
+    }
+
+    fun setActiveTarget(minutes: Int): Boolean {
         val block = data.value.active ?: return false
         if (minutes !in 1..MAX_MINUTES) return false
-        val target = minutes * MINUTE_MS
-        if (target == block.targetMillis) return true
-        val at = clock()
-        val alreadyAnnounced = (block.announced || alerts.schedulesWithSystem && block.expired(at)) &&
-            block.elapsed(at) >= target
-        if (!replaceBlock(block.copy(targetMillis = target, announced = alreadyAnnounced))) return false
-        pendingDeadline()?.takeIf { it.atMillis <= at }?.let { claim(it, deliver = true) }
-        return true
+        return setTarget(block, minutes * MINUTE_MS, block.elapsed(clock()))
     }
+
+    private fun setTarget(block: Block, target: Long, elapsed: Long): Boolean =
+        replaceBlock(block.copy(targetMillis = target, announced = elapsed >= target))
 
     fun saveDraft(note: String): Boolean {
         val block = data.value.active ?: return false
         return block.kind == BlockKind.Focus && replaceBlock(block.copy(note = note.take(20_000)))
     }
 
-    fun finish(id: String): Entry? {
+    fun finishPhase(id: String) {
+        val current = data.value
+        val block = current.active ?: return
+        if (block.id != id) return
+        if (block.kind == BlockKind.Focus) {
+            finish(id)
+        } else {
+            val focus = current.focusSetup()
+            val setup = validSetup(focus.intention, focus.categoryId)
+            val next = newBlock(BlockKind.Focus, clock(), current.preferences.focusMinutes, setup)
+            save(current.copy(active = next, lastFocus = setup))
+        }
+    }
+
+    internal fun finish(id: String): Entry? {
         val current = data.value
         current.entries.firstOrNull { it.id == id }?.let { return it }
         val block = current.active ?: return null
@@ -134,22 +184,19 @@ class FocusController(
         val focused = block.elapsed(ended)
         val entry = Entry(
             id, block.startedAt, block.startedDay, ended.coerceAtLeast(block.startedAt), focused,
-            (focused - block.targetMillis).coerceAtLeast(0), block.intention, block.categoryId, block.note,
+            (focused - block.targetMillis).coerceAtLeast(0), block.intention.trim(), block.categoryId, block.note,
         )
-        val completed = current.completedFocusBlocks + 1
-        val suggested = if (completed % 4 == 0) BlockKind.LongBreak else BlockKind.ShortBreak
+        val rest = current.nextPhase(block.kind)
         val next = current.copy(
-            active = null, entries = current.entries + entry, completedFocusBlocks = completed, suggestedBreak = suggested,
+            active = newBlock(rest, ended, current.preferences.duration(rest), FocusSetup()),
+            entries = current.entries + entry,
+            completedFocusBlocks = current.completedFocusBlocks + 1,
+            lastFocus = FocusSetup(block.intention, block.categoryId),
         )
         return if (save(next)) entry else null
     }
 
-    fun dismissBreak() {
-        val current = data.value
-        if (current.active == null) save(current.copy(suggestedBreak = null))
-    }
-
-    fun discard(id: String) {
+    fun cancelPhase(id: String) {
         val current = data.value
         if (current.active?.id == id) save(current.copy(active = null))
     }
@@ -209,8 +256,8 @@ class FocusController(
 
     private fun save(next: Journal): Boolean {
         if (!readable.value) return false
-        val previous = data.value
-        if (next == previous) return true
+        if (next == data.value) return true
+        val oldDeadline = pendingDeadline()
         try {
             store.write(encodeJournal(next))
         } catch (_: Exception) {
@@ -220,9 +267,7 @@ class FocusController(
         data.value = next
         time.value = clock()
         error.value = null
-        if (previous.active?.copy(note = "") != next.active?.copy(note = "") ||
-            previous.preferences.sound != next.preferences.sound
-        ) synchronizeAlert()
+        if (oldDeadline != pendingDeadline()) synchronizeAlert()
         return true
     }
 }

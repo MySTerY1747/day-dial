@@ -32,7 +32,8 @@ internal object MacStatus {
     }
 
     external fun install(action: DesktopAction)
-    external fun update(title: String, primary: String, canFinish: Boolean, canBreak: Boolean, canToggle: Boolean)
+    external fun update(title: String, pause: String, finish: String, running: Boolean, canStart: Boolean)
+    external fun configureShortcuts(enabled: Boolean)
     external fun activate()
     external fun alert(title: String, body: String, sound: Boolean)
 }
@@ -41,8 +42,8 @@ private object IntervalIcon : Painter() {
     override val intrinsicSize = Size(32f, 32f)
     override fun DrawScope.onDraw() {
         val scale = size.minDimension
-        drawCircle(Color(0xFF305742), scale * .48f)
-        val pale = Color(0xFFE4EAD6)
+        drawCircle(Color(0xFF654AC6), scale * .48f)
+        val pale = Color(0xFFF3EDFF)
         drawCircle(pale, scale * .28f, style = Stroke(scale * .045f))
         drawLine(pale, center, center.copy(y = center.y - scale * .18f), strokeWidth = scale * .047f)
         drawLine(pale, center, center.copy(x = center.x + scale * .12f), strokeWidth = scale * .047f)
@@ -68,9 +69,8 @@ fun main() {
             val alerts = remember {
                 object : Alerts {
                     override fun present(deadline: Deadline) {
-                        val title = if (deadline.kind == BlockKind.Focus) "Focus target reached" else "Break complete"
-                        val description = if (deadline.kind == BlockKind.Focus)
-                            "Keep going in overtime, or finish when you’re ready." else "Your next focus block is ready when you are."
+                        val title = if (deadline.kind == BlockKind.Focus) "Focus target reached" else "Break target reached"
+                        val description = "Keep going in overtime, or finish when you’re ready."
                         if (mac) {
                             MacStatus.alert(title, description, deadline.sound)
                         } else {
@@ -86,60 +86,71 @@ fun main() {
             val ready by controller.ready.collectAsState()
             val active = journal.active
             val face = active?.face(now)
-            val title = if (face == null) "Quiet Interval" else "${face.label}  ${face.time}"
-            val breakDone = active != null && active.kind != BlockKind.Focus && active.expired(now)
-            val primary = when {
-                active == null -> "Start untitled focus"
-                active.runningSince == null -> "Resume"
-                else -> "Pause"
+            val title = when {
+                active == null || face == null -> "Quiet Interval"
+                face.label == active.kind.title -> "${active.kind.title}  ${face.time}"
+                else -> "${active.kind.title}  ${face.time} · ${face.label}"
             }
+            val pause = if (active?.runningSince == null) "Resume" else "Pause"
+            val finish = if (active?.kind == BlockKind.Focus) "Finish focus" else "Finish break"
             var visible by remember { mutableStateOf(true) }
             var bringToFront by remember { mutableStateOf(0) }
+            var registrations by remember { mutableStateOf(0) }
+            val keyboard = TimerKeyboard(globalAvailable = mac, registered = registrations)
+            val canStart = ready && active == null
+            val running = ready && active != null
             val show = { visible = true; bringToFront++; Unit }
-            val select: (Int) -> Unit = {
-                val snapshot = controller.journal.value
-                val block = snapshot.active
-                when (it) {
-                    0 -> show()
-                    1 -> if (block == null) {
-                        controller.start(BlockKind.Focus, snapshot.preferences.focusMinutes)
-                    } else controller.togglePause()
-                    2 -> if (block != null) {
-                        if (block.kind == BlockKind.Focus) controller.finish(block.id) else controller.discard(block.id)
-                    }
-                    3 -> if (block == null) {
-                        val kind = snapshot.suggestedBreak ?: BlockKind.ShortBreak
-                        controller.start(kind, snapshot.preferences.duration(kind))
-                    }
-                    4 -> exitApplication()
+            val select: (TimerAction) -> Unit = {
+                if (it == TimerAction.OpenTimer) show() else controller.perform(it)
+            }
+            val nativeAction by rememberUpdatedState<(Int) -> Unit> { code ->
+                when {
+                    code >= 0x1000 -> registrations = code - 0x1000
+                    code == 20 -> exitApplication()
+                    else -> TimerAction.entries.getOrNull(code)?.let(select)
                 }
             }
-            val action by rememberUpdatedState(select)
 
             FocusHeartbeat(controller)
             if (mac) {
                 DisposableEffect(Unit) {
-                    MacStatus.install(DesktopAction { command -> EventQueue.invokeLater { action(command) } })
-                    onDispose { }
+                    MacStatus.install(DesktopAction { code -> EventQueue.invokeLater { nativeAction(code) } })
+                    onDispose { MacStatus.configureShortcuts(false) }
                 }
-                LaunchedEffect(title, primary, active != null, breakDone, ready) {
-                    MacStatus.update(title, primary, ready && active != null, ready && active == null, ready && !breakDone)
+                LaunchedEffect(journal.preferences.globalShortcuts, ready) {
+                    MacStatus.configureShortcuts(ready && journal.preferences.globalShortcuts)
+                }
+                LaunchedEffect(title, pause, finish, canStart, running) {
+                    MacStatus.update(title, pause, finish, running, canStart)
                 }
             }
             if (traySupported) Tray(icon = IntervalIcon, state = tray, tooltip = title, onAction = show) {
                 Item("Open Quiet Interval", onClick = show)
-                Item(primary, enabled = ready && !breakDone, onClick = { select(1) })
-                Item("Finish current block", enabled = active != null, onClick = { select(2) })
-                Item("Start break", enabled = ready && active == null, onClick = { select(3) })
+                Item("Start focus", enabled = canStart, onClick = { select(TimerAction.StartFocus) })
+                Item("Start short break", enabled = canStart, onClick = { select(TimerAction.StartShortBreak) })
+                Item("Start long break", enabled = canStart, onClick = { select(TimerAction.StartLongBreak) })
                 Separator()
-                Item("Quit Quiet Interval", onClick = { select(4) })
+                Item("Subtract 5 minutes", enabled = running, onClick = { select(TimerAction.Subtract) })
+                Item("Add 5 minutes", enabled = running, onClick = { select(TimerAction.Add) })
+                Item(pause, enabled = running, onClick = { select(TimerAction.PauseResume) })
+                Item(finish, enabled = running, onClick = { select(TimerAction.Finish) })
+                Item("Cancel cycle", enabled = running, onClick = { select(TimerAction.Cancel) })
+                Separator()
+                Item("Quit Quiet Interval", onClick = { exitApplication() })
             }
             Window(
                 onCloseRequest = { if (mac || traySupported) visible = false else exitApplication() },
                 visible = visible,
                 title = "Quiet Interval",
                 icon = IntervalIcon,
-                state = rememberWindowState(width = 1100.dp, height = 780.dp),
+                state = rememberWindowState(width = 1030.dp, height = 740.dp),
+                onPreviewKeyEvent = { event ->
+                    val action = keyboard.localAction(event, journal.preferences.globalShortcuts)
+                    if (ready && action != null) {
+                        select(action)
+                        true
+                    } else false
+                },
             ) {
                 LaunchedEffect(bringToFront) {
                     if (bringToFront > 0) {
@@ -148,7 +159,7 @@ fun main() {
                         window.requestFocus()
                     }
                 }
-                QuietIntervalApp(controller)
+                QuietIntervalApp(controller, timerRequest = bringToFront, keyboard = keyboard)
             }
         }
     }

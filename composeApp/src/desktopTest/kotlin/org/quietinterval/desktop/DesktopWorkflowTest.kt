@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlinx.datetime.TimeZone
+import org.quietinterval.BlockKind
 import org.quietinterval.FocusController
 import org.quietinterval.Preferences
 import org.quietinterval.QuietIntervalApp
@@ -26,19 +27,28 @@ class DesktopWorkflowTest {
         try {
             FileJournal(directory).use { store ->
                 val timer = FocusController(store, clock = { epoch }, zone = { TimeZone.UTC })
-                assertTrue(timer.savePreferences(Preferences(focusMinutes = 1, breathe = false, sound = false)))
+                assertTrue(timer.savePreferences(Preferences(focusMinutes = 1, sound = false)))
                 runComposeUiTest {
                     setContent { QuietIntervalApp(timer) }
+                    onNodeWithTag("toggle-details").performClick()
                     onNodeWithTag("intention").performTextReplacement("Check the release")
                     onNodeWithTag("start").performClick()
                     runOnIdle { epoch += 67_000; timer.refresh() }
                     onNodeWithContentDescription("Overtime, +00:07").assertIsDisplayed()
+                    onNodeWithTag("add-time").performClick()
+                    onNodeWithContentDescription("Focus, 05:00").assertIsDisplayed()
+                    onNodeWithTag("subtract-time").performClick()
+                    onNodeWithContentDescription("Overtime, +00:00").assertIsDisplayed()
+                    runOnIdle { epoch += 7_000; timer.refresh() }
                     onNodeWithTag("finish").performClick()
-                    onNodeWithText("Skip reflection").performClick()
+                    assertEquals(BlockKind.ShortBreak, timer.journal.value.active?.kind)
+                    onNodeWithTag("finish").performClick()
+                    assertEquals(BlockKind.Focus, timer.journal.value.active?.kind)
+                    onNodeWithTag("cancel-phase").performClick()
                     onNodeWithTag("journal").performClick()
                     onNodeWithText("Check the release").assertIsDisplayed()
                     onNodeWithText("+7s overtime").assertIsDisplayed()
-                    assertEquals(67_000L, timer.journal.value.entries.single().focusedMillis)
+                    assertEquals(74_000L, timer.journal.value.entries.single().focusedMillis)
                 }
             }
             FileJournal(directory).use { reopened ->
