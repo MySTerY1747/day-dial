@@ -34,7 +34,7 @@ jobs:
         run: ./gradlew :composeApp:desktopTest :composeApp:packageDistributionForCurrentOS
       - uses: actions/upload-artifact@v4
         with:
-          name: Quiet-Interval-${{ runner.os }}
+          name: Day-Dial-${{ runner.os }}
           path: |
             composeApp/build/compose/binaries/main/dmg/*.dmg
             composeApp/build/compose/binaries/main/msi/*.msi
@@ -56,12 +56,12 @@ jobs:
       - run: ./gradlew :androidApp:assembleDebug :composeApp:wasmJsBrowserDistribution
       - uses: actions/upload-artifact@v4
         with:
-          name: Quiet-Interval-Android
+          name: Day-Dial-Android
           path: androidApp/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Quiet-Interval-Web
+          name: Day-Dial-Web
           path: composeApp/build/dist/wasmJs/productionExecutable
           if-no-files-found: error
 

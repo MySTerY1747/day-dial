@@ -2,15 +2,16 @@
 
 Build an original focus app inspired by [Session’s core workflow](https://www.stayinsession.com/learn/getting-started-with-session-pomodoro-app). Use Kotlin Multiplatform for the timer and journal, and Compose Multiplatform for the interface. Target macOS, Windows, Linux, Android, iOS and modern desktop and mobile browsers. Read `AGENTS.md` before making changes.
 
-Use an original name, icon, visual design and interface copy. Make the app free to use and release its source under the MIT license. Store each installation’s journal locally. The browser build should be deployable as static files without an application server. Native apps must work offline from first launch.
+Use the name Day Dial and keep the visual design and copy original. Make the app free to use and release its source under the MIT license. Store each installation’s journal locally. The browser build should be deployable as static files without an application server. Native apps must work offline from first launch.
 
 ## Core workflow
 
 1. **Start directly.** Use the last chosen starting duration and focus details. Keep intention, category and notes in a secondary section. Provide saved starting durations with defaults of 25 minutes for focus, 5 for short breaks and 20 for long breaks.
-2. **Adjust live.** Place five-minute minus and plus controls on either side of the digits for focus and breaks, including while paused or in overtime. While counting down, the controls move the target by five minutes. In overtime, plus gives five fresh minutes from the moment it is pressed. Minus can reach a zero target and keeps the timer usable. Crossing zero by editing the target is silent.
-3. **Keep going at zero.** Both focus and breaks count up until an explicit action. Notify once at a natural deadline. Time recorded for focus includes overtime and excludes pauses.
-4. **Continue or cancel.** Finish focus to save the entry and start a short break, or a long break after every fourth completed focus block. Finish a break to start the next focus block with the remembered starting settings. Cancel stops the cycle and, during focus, discards the unfinished block. Notes remain optional and can be edited during a block or later in the journal.
-5. **Review.** Group history by local day. Show the intention, category, timestamps, actual focus time, overtime and note. Let me edit intention, category and note or delete entries. Support creating, renaming and archiving categories while preserving their historical associations. Show daily, weekly and monthly focus totals, a simple time chart and a category filter. Derive analytics from history. Attribute each block to its local start day and document that rule.
+2. **Adjust live.** Place five-minute minus and plus controls on either side of the clock for focus and breaks, including while paused or in overtime. While counting down, the controls move the target by five minutes. In overtime, plus gives five fresh minutes from the moment it is pressed. Minus can reach a zero target and keeps the timer usable. Crossing zero by editing the target is silent.
+3. **Keep going at zero.** Both focus and breaks count up until an explicit action. Notify once at a natural deadline. Recorded focus and break time includes overtime and excludes pauses.
+4. **Continue or cancel.** Finish focus to save the entry and start a short break, or a long break after every fourth completed focus block. Finish a break to log it and start the next focus block with the remembered starting settings. Cancel discards the unfinished phase and stops the cycle. Notes remain optional and can be edited during a block or later in the journal.
+5. **Choose the timer view.** Offer analog and digital clock faces, with analog as the default. Briefly highlight the clock on starting a phase, especially when switching between focus and break. Provide a switch for reduced animation. Offer a timer-only home screen or a small overview of today’s focus time, break time, and the last four hours of activity.
+6. **Review.** Show focus and break totals, a daily timeline, comparisons with the previous day, week or month, and date navigation. The week and month charts must let the user open a specific day. Keep existing focus categories and notes. Preserve older focus records and their recorded totals. For new records, use actual running segments so the timeline excludes pauses and intervals spanning midnight count toward each local day.
 
 ## Platform experience
 
@@ -18,7 +19,7 @@ Use an original name, icon, visual design and interface copy. Make the app free 
 - **Android and iOS** — Provide the same timer, journal and settings with touch-friendly controls. Schedule local deadline alerts through the OS where supported. Replace or cancel the scheduled alert when the timer state changes. Reconcile the timer on foregrounding. Timer correctness must survive denied permissions, suspension and process death.
 - **Browser** — Provide the same core workflow with browser-local persistence. Reconcile on reload and when a backgrounded tab becomes visible. Use in-page alerts as the baseline. Browser timer correctness must survive throttling, and the product must describe closed-tab alerts accurately. Guard against conflicting writes from multiple tabs.
 
-Keep the focus screen quiet and readable. Put the current phase and primary action first. Make phase labels independent of colour, support keyboard navigation on desktop and web, and give timer controls accessible names. Handle empty history and storage errors with clear feedback.
+Follow the system light or dark theme. Put the current phase and primary action first. Make phase labels independent of colour, support keyboard navigation on desktop and web, and give timer controls accessible names. Handle empty history and storage errors with clear feedback.
 
 Scope v1 to the timer, reminders, categories, notes, history and analytics. Exclude accounts, cloud sync, trackers, blockers, Shortcuts, calendar integrations, widgets and task management.
 
@@ -32,4 +33,4 @@ Keep the project runnable after each milestone. Include the Gradle Wrapper, MIT 
 
 ## Acceptance demo
 
-Start a one-minute block, shorten it into overtime without a chime, and press +5 to get a fresh countdown. Finish focus to start a break and finish the break to start another focus block. Cancel to stop the cycle. After reopening, there should be exactly one journal entry with the correct focus duration. Verify that the controls work on a paused timer and that a natural deadline still alerts once. On macOS, also exercise the menu bar and global shortcuts with another app in focus.
+Start a one-minute block, shorten it into overtime without a chime, and press +5 to get a fresh countdown. Finish focus to start a break and finish the break to start another focus block. Cancel to stop the cycle. After reopening, there should be one focus entry and one break entry with independent totals. Switch the clock face and the Today overview in Settings and verify both preferences persist. Verify that the controls work on a paused timer and that a natural deadline still alerts once. On macOS, also exercise the menu bar and global shortcuts with another app in focus.

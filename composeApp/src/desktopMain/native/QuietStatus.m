@@ -109,11 +109,11 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_install(JNIEnv *
     dispatch_async(dispatch_get_main_queue(), ^{
         delegate = [QuietMenuDelegate new];
         statusItem = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
-        statusItem.button.title = @"Quiet Interval";
-        statusItem.button.toolTip = @"Quiet Interval focus timer";
+        statusItem.button.title = @"Day Dial";
+        statusItem.button.toolTip = @"Day Dial focus timer";
         NSMenu *menu = [NSMenu new];
         menu.autoenablesItems = NO;
-        menuItems[OpenTimer] = menuItem(menu, @"Open Quiet Interval", OpenTimer);
+        menuItems[OpenTimer] = menuItem(menu, @"Open Day Dial", OpenTimer);
         menuItems[StartFocus] = menuItem(menu, @"Start focus", StartFocus);
         menuItems[StartShortBreak] = menuItem(menu, @"Start short break", StartShortBreak);
         menuItems[StartLongBreak] = menuItem(menu, @"Start long break", StartLongBreak);
@@ -124,7 +124,7 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_install(JNIEnv *
         menuItems[Finish] = menuItem(menu, @"Finish and continue", Finish);
         menuItems[CancelCycle] = menuItem(menu, @"Cancel cycle", CancelCycle);
         [menu addItem:NSMenuItem.separatorItem];
-        menuItem(menu, @"Quit Quiet Interval", Quit);
+        menuItem(menu, @"Quit Day Dial", Quit);
         statusItem.menu = menu;
     });
 }
@@ -157,6 +157,10 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_activate(JNIEnv 
         if (@available(macOS 14.0, *)) [NSApp activate];
         else [NSApp activateIgnoringOtherApps:YES];
     });
+}
+
+JNIEXPORT jboolean JNICALL Java_org_quietinterval_desktop_MacStatus_reduceMotion(JNIEnv *env, jobject self) {
+    return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_alert(

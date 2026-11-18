@@ -49,6 +49,7 @@ fun QuietIntervalApp(
     modifier: Modifier = Modifier,
     timerRequest: Int = 0,
     keyboard: TimerKeyboard? = null,
+    prefersReducedMotion: () -> Boolean = { false },
 ) {
     val journal by controller.journal.collectAsState()
     val now by controller.now.collectAsState()
@@ -84,8 +85,8 @@ fun QuietIntervalApp(
                                     }
                                 }
                                 if (ready) when (page) {
-                                    Page.Timer -> TimerPage(controller, journal, now, today, wide)
-                                    Page.Journal -> JournalPage(controller, journal, today, wide)
+                                    Page.Timer -> TimerPage(controller, journal, now, today, wide, prefersReducedMotion) { page = Page.Journal }
+                                    Page.Journal -> JournalPage(controller, journal, today, now, wide)
                                     Page.Settings -> SettingsPage(controller, journal, wide, keyboard)
                                 }
                             }
@@ -132,7 +133,7 @@ private fun Wordmark(modifier: Modifier = Modifier) {
             drawLine(mark, center, Offset(center.x, size.height * .30f), 1.5.dp.toPx(), StrokeCap.Round)
             drawLine(mark, center, Offset(size.width * .65f, center.y), 1.5.dp.toPx(), StrokeCap.Round)
         }
-        Text("Quiet Interval", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(APP_NAME, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

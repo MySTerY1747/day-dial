@@ -35,6 +35,7 @@ internal object MacStatus {
     external fun update(title: String, pause: String, finish: String, running: Boolean, canStart: Boolean)
     external fun configureShortcuts(enabled: Boolean)
     external fun activate()
+    external fun reduceMotion(): Boolean
     external fun alert(title: String, body: String, sound: Boolean)
 }
 
@@ -58,8 +59,8 @@ fun main() {
         FileJournal(journalDirectory(osName))
     } catch (_: Exception) {
         JOptionPane.showMessageDialog(
-            null, "The local journal could not be locked. Close another copy of Quiet Interval or check its storage permissions.",
-            "Quiet Interval", JOptionPane.ERROR_MESSAGE,
+            null, "The local journal could not be locked. Close another copy of Day Dial or check its storage permissions.",
+            APP_NAME, JOptionPane.ERROR_MESSAGE,
         )
         return
     }
@@ -87,7 +88,7 @@ fun main() {
             val active = journal.active
             val face = active?.face(now)
             val title = when {
-                active == null || face == null -> "Quiet Interval"
+                active == null || face == null -> APP_NAME
                 face.label == active.kind.title -> "${active.kind.title}  ${face.time}"
                 else -> "${active.kind.title}  ${face.time} · ${face.label}"
             }
@@ -125,7 +126,7 @@ fun main() {
                 }
             }
             if (traySupported) Tray(icon = IntervalIcon, state = tray, tooltip = title, onAction = show) {
-                Item("Open Quiet Interval", onClick = show)
+                Item("Open Day Dial", onClick = show)
                 Item("Start focus", enabled = canStart, onClick = { select(TimerAction.StartFocus) })
                 Item("Start short break", enabled = canStart, onClick = { select(TimerAction.StartShortBreak) })
                 Item("Start long break", enabled = canStart, onClick = { select(TimerAction.StartLongBreak) })
@@ -136,12 +137,12 @@ fun main() {
                 Item(finish, enabled = running, onClick = { select(TimerAction.Finish) })
                 Item("Cancel cycle", enabled = running, onClick = { select(TimerAction.Cancel) })
                 Separator()
-                Item("Quit Quiet Interval", onClick = { exitApplication() })
+                Item("Quit Day Dial", onClick = { exitApplication() })
             }
             Window(
                 onCloseRequest = { if (mac || traySupported) visible = false else exitApplication() },
                 visible = visible,
-                title = "Quiet Interval",
+                title = APP_NAME,
                 icon = IntervalIcon,
                 state = rememberWindowState(width = 1030.dp, height = 740.dp),
                 onPreviewKeyEvent = { event ->
@@ -159,7 +160,10 @@ fun main() {
                         window.requestFocus()
                     }
                 }
-                QuietIntervalApp(controller, timerRequest = bringToFront, keyboard = keyboard)
+                QuietIntervalApp(
+                    controller, timerRequest = bringToFront, keyboard = keyboard,
+                    prefersReducedMotion = { mac && MacStatus.reduceMotion() },
+                )
             }
         }
     }

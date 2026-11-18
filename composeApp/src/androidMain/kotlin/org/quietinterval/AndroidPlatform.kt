@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import android.util.AtomicFile
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +43,9 @@ fun AndroidFocusScreen(activity: Activity) {
         }
     }
     FocusHeartbeat(controller) { activity.hasWindowFocus() }
-    QuietIntervalApp(controller)
+    QuietIntervalApp(controller, prefersReducedMotion = {
+        Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    })
 }
 
 private class AndroidJournal(context: Context) : SnapshotStore {

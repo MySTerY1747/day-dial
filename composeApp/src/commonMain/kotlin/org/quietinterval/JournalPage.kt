@@ -1,6 +1,9 @@
 package org.quietinterval
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -9,125 +12,118 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun JournalPage(controller: FocusController, journal: Journal, today: LocalDate, wide: Boolean) {
-    var period by remember { mutableStateOf(Period.Week) }
-    var anchor by remember { mutableStateOf(today) }
+internal fun JournalPage(controller: FocusController, journal: Journal, today: LocalDate, now: Long, wide: Boolean) {
+    var period by remember { mutableStateOf(Period.Day) }
+    var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
     var category by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var deleting by remember { mutableStateOf<Entry?>(null) }
-    val report = remember(journal.entries, anchor, period, category) { journal.report(anchor, period, category) }
-    val lastDate = report.until.minus(DatePeriod(days = 1))
-    val entries = remember(journal.entries, report.from, report.until, category) {
-        journal.entries.filter {
-            val day = LocalDate.parse(it.startedDay)
-            day >= report.from && day < report.until && (category == null || it.categoryId == category)
-        }.sortedByDescending { it.startedAt }.groupBy { it.startedDay }
+    val anchor = selectedDay ?: today
+    val zone = remember(today) { TimeZone.currentSystemDefault() }
+    val second = now / 1_000 * 1_000
+    val first = period.start(anchor)
+    val last = first.plus(period.step)
+    val currentPeriod = today >= first && today < last
+    val live = second.takeIf { currentPeriod && journal.active != null }
+    val report = remember(journal, anchor, period, category, zone, live) {
+        journal.report(anchor, period, category, zone, live)
     }
-    val shift = { forward: Boolean ->
-        val step = if (forward) 1 else -1
-        anchor = report.from.plus(when (period) {
-            Period.Day -> DatePeriod(days = step)
-            Period.Week -> DatePeriod(days = step * 7)
-            Period.Month -> DatePeriod(months = step)
-        })
+    val previous = remember(journal.entries, first, period, category, zone) {
+        journal.report(first.minus(period.step), period, category, zone)
     }
 
-    Heading("Focus journal", compact = !wide)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Period.entries.forEach { item -> TagButton(item.title, period == item, { period = item }) }
-        Spacer(Modifier.width(4.dp))
-        if (journal.categories.isNotEmpty()) CategoryPicker(journal.categories, category, { category = it }, "All categories")
-    }
-
-    val summary: @Composable () -> Unit = {
-        Panel(Modifier.fillMaxWidth()) {
-            val label = when (period) {
-                Period.Day -> "${anchor.shortLabel()} ${anchor.year}"
-                Period.Week -> "${report.from.shortLabel()} – ${lastDate.shortLabel()} ${lastDate.year}"
-                Period.Month -> "${monthName(report.from.month)} ${report.from.year}"
-            }
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, Modifier.weight(1f), color = Muted, fontSize = 14.sp)
-                    IconButton(onClick = { shift(false) }, modifier = Modifier.semantics { contentDescription = "Previous period" }) {
-                        Text("‹", fontSize = 25.sp)
-                    }
-                    IconButton(
-                        onClick = { shift(true) }, enabled = report.until <= today,
-                        modifier = Modifier.semantics { contentDescription = "Next period" },
-                    ) { Text("›", fontSize = 25.sp) }
+    Heading("Journal", compact = !wide)
+    if (!(LocalInlineEditors.current && (editing != null || deleting != null))) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Period.entries.forEach { option -> TagButton(option.title, period == option, { period = option }) }
+            if (journal.categories.isNotEmpty()) CategoryPicker(journal.categories, category, { category = it }, "All focus categories")
+        }
+        Panel(Modifier.fillMaxWidth().testTag("journal-summary")) {
+            val canGoForward = last <= today
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(periodTitle(report, period, today), Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = { selectedDay = null; period = Period.Day }, enabled = selectedDay != null || period != Period.Day) {
+                    Text("Today")
                 }
-                Text(focusTime(report.totalMillis), fontWeight = FontWeight.SemiBold, fontSize = 43.sp, color = Ink)
-                Text("${report.count} ${if (report.count == 1) "focus block" else "focus blocks"}", color = Muted, fontSize = 13.sp)
+                IconButton(
+                    onClick = { selectedDay = first.minus(period.step) },
+                    modifier = Modifier.semantics { contentDescription = "Previous ${period.title.lowercase()}" },
+                ) { Text("‹", color = Ink, fontSize = 25.sp) }
+                IconButton(
+                    onClick = { selectedDay = last.takeIf { period.start(today) != it } },
+                    enabled = canGoForward,
+                    modifier = Modifier.semantics { contentDescription = "Next ${period.title.lowercase()}" },
+                ) { Text("›", color = if (canGoForward) Ink else Muted.copy(alpha = .4f), fontSize = 25.sp) }
             }
-            TimeChart(report)
-            if (report.categoryMillis.isNotEmpty()) {
-                HorizontalDivider(color = Line)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                PhaseTotal(
+                    "Focus", report.focusMillis, Accent, AccentTint, Modifier.weight(1f),
+                    periodDifference(report.focusMillis, previous.focusMillis, period),
+                )
+                PhaseTotal(
+                    "Breaks", report.breakMillis, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.tertiaryContainer,
+                    Modifier.weight(1f), periodDifference(report.breakMillis, previous.breakMillis, period),
+                )
+            }
+            if (report.entries.values.any { rows -> rows.any { it.inProgress } }) {
+                Text("Includes the current phase.", color = Muted, fontSize = 12.sp)
+            }
+        }
+
+        Panel(Modifier.fillMaxWidth()) {
+            if (period == Period.Day) {
+                PanelTitle("Timeline")
+                val points = report.entries[report.from].orEmpty().map { it.entry }
+                val day = report.from.daySpan(zone)
+                PhaseTimeline(points, day, zone, "24:00")
+                if (points.any { it.spans == null }) {
+                    Text("Older records show the whole session window. Totals exclude pauses.", color = Muted, fontSize = 12.sp)
+                }
+            } else {
+                PanelTitle("Time by day", "Select a day to see its timeline.")
+                PeriodChart(report.days, today) { picked -> selectedDay = picked; period = Period.Day }
+            }
+        }
+
+        if (report.categoryMillis.keys.any { it != null }) {
+            Panel(Modifier.fillMaxWidth()) {
+                PanelTitle("Focus by category")
                 report.categoryMillis.entries.sortedByDescending { it.value }.forEach { (id, millis) ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text(journal.categoryName(id), Modifier.weight(1f), fontSize = 14.sp, color = Muted)
                         Text(focusTime(millis), fontSize = 14.sp, color = Ink, fontWeight = FontWeight.Medium)
                     }
                 }
             }
         }
-    }
-    val list: @Composable () -> Unit = {
+
         Panel(Modifier.fillMaxWidth().testTag("journal-list")) {
-            PanelTitle("Sessions")
-            if (entries.isEmpty()) Text("No focus blocks in this period.", color = Muted, fontSize = 14.sp)
-            entries.forEach { (day, blocks) ->
-                val date = LocalDate.parse(day)
-                Text("${weekdayName(date.dayOfWeek)} · ${date.shortLabel()}", fontSize = 13.sp, color = Muted, fontWeight = FontWeight.SemiBold)
-                blocks.forEach { entry ->
+            val count = report.count
+            PanelTitle("Activity", "$count completed ${if (count == 1) "phase" else "phases"}")
+            if (report.entries.isEmpty()) Text("No focus or break time logged in this period.", color = Muted, fontSize = 14.sp)
+            report.entries.entries.toList().asReversed().forEach { (day, rows) ->
+                if (period != Period.Day) {
+                    Text("${weekdayName(day.dayOfWeek)} · ${day.shortLabel()}", fontSize = 13.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+                }
+                rows.forEach { row ->
                     HorizontalDivider(color = Line)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(entry.intention.ifBlank { "Untitled focus" }, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "${entryClock(entry.startedAt)} · ${journal.categoryName(entry.categoryId)}",
-                                color = Muted, fontSize = 13.sp,
-                            )
-                            if (entry.note.isNotBlank()) {
-                                Text(entry.note, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(focusTime(entry.focusedMillis), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            if (entry.overtimeMillis > 0) Text("+${focusTime(entry.overtimeMillis)} overtime", color = OvertimeAccent, fontSize = 11.sp)
-                            TextButton(onClick = { editing = entry }) { Text("Edit") }
-                        }
-                    }
+                    ActivityRow(row, journal, zone) { editing = row.entry }
                 }
             }
-        }
-    }
-    if (!(LocalInlineEditors.current && (editing != null || deleting != null))) {
-        if (wide) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(17.dp)) {
-                Box(Modifier.weight(.95f)) { summary() }
-                Box(Modifier.weight(1.2f)) { list() }
-            }
-        } else {
-            summary()
-            list()
         }
     }
 
@@ -141,46 +137,94 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
     }
     deleting?.let { entry ->
         Confirm(
-            "Delete this focus block?", "This entry will be removed from your journal and totals.", "Delete",
+            "Delete this ${if (entry.kind == BlockKind.Focus) "focus block" else "break"}?",
+            "This entry will be removed from the journal and totals.", "Delete",
             { deleting = null }, { if (controller.deleteEntry(entry.id)) deleting = null },
         )
     }
 }
 
-@Composable
-private fun TimeChart(report: Report) {
-    val peak = (report.days.maxOfOrNull { it.millis } ?: 0).coerceAtLeast(1)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            Modifier.fillMaxWidth().height(82.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (report.days.size > 10) 2.dp else 5.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            report.days.forEach { day ->
-                val ratio = day.millis.toFloat() / peak
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().semantics {
-                        contentDescription = "${day.date.shortLabel()}: ${focusTime(day.millis)}"
-                    },
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    Box(
-                        Modifier.fillMaxWidth().height((3 + 78 * ratio).dp).clip(RoundedCornerShape(5.dp))
-                            .background(if (ratio == 0f) Line else Accent.copy(alpha = .58f + .42f * ratio)),
-                    )
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(report.days.first().date.shortLabel(), color = Muted, fontSize = 12.sp)
-            if (report.days.size > 1) Text(report.days.last().date.shortLabel(), color = Muted, fontSize = 12.sp)
-        }
+private fun periodTitle(report: Report, period: Period, today: LocalDate): String = when (period) {
+    Period.Day -> (if (report.from == today) "Today · " else "") + "${report.from.shortLabel()} ${report.from.year}"
+    Period.Week -> "${report.from.shortLabel()} – ${report.until.minus(Period.Day.step).shortLabel()} ${report.until.minus(Period.Day.step).year}"
+    Period.Month -> "${monthName(report.from.month)} ${report.from.year}"
+}
+
+private fun periodDifference(current: Long, previous: Long, period: Period): String {
+    val delta = (current / 1_000 - previous / 1_000) * 1_000
+    return when {
+        delta > 0 -> "+${focusTime(delta)} vs ${period.previous}"
+        delta < 0 -> "−${focusTime(-delta)} vs ${period.previous}"
+        else -> "Same as ${period.previous}"
     }
 }
 
-private fun entryClock(milliseconds: Long): String {
-    val time: LocalTime = Instant.fromEpochMilliseconds(milliseconds).toLocalDateTime(TimeZone.currentSystemDefault()).time
-    return "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
+@Composable
+private fun ActivityRow(row: DayEntry, journal: Journal, zone: TimeZone, edit: () -> Unit) {
+    val entry = row.entry
+    val isFocus = entry.kind == BlockKind.Focus
+    val tint = if (isFocus) Accent else MaterialTheme.colorScheme.tertiary
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(tint))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                if (isFocus) entry.intention.ifBlank { "Focus" } else entry.kind.title,
+                color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            )
+            val hours = "${clockLabel(row.span.from, zone)} – ${clockLabel(row.span.until, zone)}"
+            val detail = when {
+                row.inProgress -> "$hours · In progress"
+                isFocus && entry.categoryId != null -> "$hours · ${journal.categoryName(entry.categoryId)}"
+                else -> hours
+            }
+            Text(detail, color = Muted, fontSize = 12.sp)
+            if (entry.note.isNotBlank()) Text(entry.note, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(focusTime(row.activeMillis), color = tint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            if (entry.overtimeMillis >= 1_000 && row.activeMillis == entry.activeMillis) {
+                Text("+${focusTime(entry.overtimeMillis)} overtime", color = OvertimeAccent, fontSize = 11.sp)
+            }
+        }
+        if (!row.inProgress) TextButton(onClick = edit) { Text("Edit") }
+    }
+}
+
+@Composable
+private fun PeriodChart(days: List<DailyTotal>, today: LocalDate, openDay: (LocalDate) -> Unit) {
+    val peak = (days.maxOfOrNull { it.totalMillis } ?: 0).coerceAtLeast(1)
+    val rest = MaterialTheme.colorScheme.tertiary
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val chartWidth = maxWidth.coerceAtLeast(38.dp * days.size)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).width(chartWidth).height(133.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (days.size > 10) 3.dp else 8.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            days.forEach { day ->
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .semantics { contentDescription = "${day.date.shortLabel()}, focus ${focusTime(day.focusMillis)}, breaks ${focusTime(day.breakMillis)}" }
+                        .clickable(enabled = day.date <= today, role = Role.Button) { openDay(day.date) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    Column(Modifier.fillMaxWidth(.7f).clip(RoundedCornerShape(5.dp))) {
+                        if (day.breakMillis > 0) {
+                            Box(Modifier.fillMaxWidth().height((day.breakMillis.toDouble() / peak * 110).coerceAtLeast(2.0).dp).background(rest))
+                        }
+                        if (day.focusMillis > 0) {
+                            Box(Modifier.fillMaxWidth().height((day.focusMillis.toDouble() / peak * 110).coerceAtLeast(2.0).dp).background(Accent))
+                        }
+                        if (day.totalMillis == 0L) Box(Modifier.fillMaxWidth().height(3.dp).background(Line))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(day.date.day.toString(), color = Muted, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+    Text("Purple · Focus    Teal · Breaks", color = Muted, fontSize = 12.sp)
 }
 
 @Composable
@@ -190,18 +234,21 @@ private fun EditEntry(
     var intention by remember(entry.id) { mutableStateOf(entry.intention) }
     var category by remember(entry.id) { mutableStateOf(entry.categoryId) }
     var note by remember(entry.id) { mutableStateOf(entry.note) }
+    val focus = entry.kind == BlockKind.Focus
     EditorPrompt(
-        onDismissRequest = close, title = { Text("Edit focus block") },
+        onDismissRequest = close, title = { Text(if (focus) "Edit focus block" else "Edit break") },
         text = {
-            Column(
-                Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                if (focus) {
+                    OutlinedTextField(
+                        intention, { intention = it.take(160) }, Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text("Intention") },
+                    )
+                    CategoryPicker(journal.categories, category, { category = it })
+                }
                 OutlinedTextField(
-                    intention, { intention = it.take(160) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Intention") },
-                )
-                CategoryPicker(journal.categories, category, { category = it })
-                OutlinedTextField(
-                    note, { note = it.take(20_000) }, Modifier.fillMaxWidth(), label = { Text("Notes") }, minLines = 2, maxLines = 4,
+                    note, { note = it.take(20_000) }, Modifier.fillMaxWidth(),
+                    label = { Text("Notes") }, minLines = 2, maxLines = 4,
                 )
                 TextButton(onClick = delete) { Text("Delete entry", color = MaterialTheme.colorScheme.error) }
             }

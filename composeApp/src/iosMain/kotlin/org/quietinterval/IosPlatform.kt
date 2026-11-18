@@ -14,6 +14,7 @@ import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.writeToFile
+import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIViewController
 import platform.UserNotifications.*
@@ -31,7 +32,7 @@ fun mainViewController(): UIViewController = ComposeUIViewController {
         onDispose { center.removeObserver(observer) }
     }
     FocusHeartbeat(controller)
-    QuietIntervalApp(controller)
+    QuietIntervalApp(controller, prefersReducedMotion = { UIAccessibilityIsReduceMotionEnabled() })
 }
 
 private object IosRuntime {

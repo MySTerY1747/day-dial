@@ -130,7 +130,10 @@ class FocusController(
             block.copy(runningSince = at)
         } else {
             val elapsed = block.elapsed(at)
-            block.copy(carriedMillis = elapsed, runningSince = null, announced = block.announced || elapsed >= block.targetMillis)
+            block.copy(
+                carriedMillis = elapsed, runningSince = null, pastSpans = block.spans(at),
+                announced = block.announced || elapsed >= block.targetMillis,
+            )
         }
         replaceBlock(next)
     }
@@ -162,36 +165,25 @@ class FocusController(
     }
 
     fun finishPhase(id: String) {
-        val current = data.value
-        val block = current.active ?: return
-        if (block.id != id) return
-        if (block.kind == BlockKind.Focus) {
-            finish(id)
-        } else {
-            val focus = current.focusSetup()
-            val setup = validSetup(focus.intention, focus.categoryId)
-            val next = newBlock(BlockKind.Focus, clock(), current.preferences.focusMinutes, setup)
-            save(current.copy(active = next, lastFocus = setup))
-        }
+        finish(id)
     }
 
     internal fun finish(id: String): Entry? {
         val current = data.value
         current.entries.firstOrNull { it.id == id }?.let { return it }
         val block = current.active ?: return null
-        if (block.id != id || block.kind != BlockKind.Focus) return null
+        if (block.id != id) return null
         val ended = clock()
-        val focused = block.elapsed(ended)
-        val entry = Entry(
-            id, block.startedAt, block.startedDay, ended.coerceAtLeast(block.startedAt), focused,
-            (focused - block.targetMillis).coerceAtLeast(0), block.intention.trim(), block.categoryId, block.note,
-        )
-        val rest = current.nextPhase(block.kind)
+        val entry = block.asEntry(ended)
+        val nextKind = current.nextPhase(block.kind)
+        val previousSetup = current.focusSetup()
+        val setup = if (block.kind == BlockKind.Focus) FocusSetup(block.intention.trim(), block.categoryId)
+            else validSetup(previousSetup.intention, previousSetup.categoryId)
         val next = current.copy(
-            active = newBlock(rest, ended, current.preferences.duration(rest), FocusSetup()),
+            active = newBlock(nextKind, ended, current.preferences.duration(nextKind), setup),
             entries = current.entries + entry,
-            completedFocusBlocks = current.completedFocusBlocks + 1,
-            lastFocus = FocusSetup(block.intention, block.categoryId),
+            completedFocusBlocks = current.completedFocusBlocks + if (block.kind == BlockKind.Focus) 1 else 0,
+            lastFocus = setup,
         )
         return if (save(next)) entry else null
     }

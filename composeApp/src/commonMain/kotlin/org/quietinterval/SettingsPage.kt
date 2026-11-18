@@ -1,11 +1,13 @@
 package org.quietinterval
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -70,6 +72,26 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
             timerSettings()
             categories()
         }
+        Panel(Modifier.fillMaxWidth().testTag("appearance-settings")) {
+            PanelTitle("Appearance")
+            Text("Clock face", color = Ink, fontSize = 15.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                ClockStyle.entries.forEach { style ->
+                    TagButton(
+                        style.name, style == current.clockStyle,
+                        { controller.savePreferences(current.copy(clockStyle = style)) },
+                        Modifier.testTag("clock-${style.name.lowercase()}"),
+                    )
+                }
+            }
+            HorizontalDivider(color = Line)
+            PreferenceToggle("Today overview", "Show focus, breaks and recent activity beside the timer.", current.showOverview) {
+                controller.savePreferences(current.copy(showOverview = it))
+            }
+            PreferenceToggle("Phase animations", "Briefly highlight the clock when a new phase begins.", current.phaseAnimations) {
+                controller.savePreferences(current.copy(phaseAnimations = it))
+            }
+        }
         if (keyboard != null) {
             KeyboardPanel(keyboard, current.globalShortcuts) {
                 controller.savePreferences(current.copy(globalShortcuts = it))
@@ -104,12 +126,16 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
 
 @Composable
 private fun PreferenceToggle(label: String, description: String, value: Boolean, update: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value, role = Role.Switch, onValueChange = update)
+            .semantics { contentDescription = label }.padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Column(Modifier.weight(1f)) {
             Text(label, color = Ink, fontSize = 15.sp)
             Text(description, color = Muted, fontSize = 13.sp)
         }
-        Switch(checked = value, onCheckedChange = update, modifier = Modifier.semantics { contentDescription = label })
+        Switch(checked = value, onCheckedChange = null)
     }
 }
 
@@ -121,7 +147,7 @@ private fun KeyboardPanel(keyboard: TimerKeyboard, enabled: Boolean, setEnabled:
         if (keyboard.globalAvailable) {
             PreferenceToggle("Global timer shortcuts", "Use these keys while another app is in front.", enabled, setEnabled)
         } else {
-            Text("Available while Quiet Interval is focused.", color = Muted, fontSize = 13.sp)
+            Text("Available while Day Dial is focused.", color = Muted, fontSize = 13.sp)
         }
         TimerAction.entries.forEach { action ->
             val local = keyboard.globalAvailable && enabled && (keyboard.registered and (1 shl action.ordinal)) == 0

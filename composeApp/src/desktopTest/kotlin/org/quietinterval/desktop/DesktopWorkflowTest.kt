@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlinx.datetime.TimeZone
 import org.quietinterval.BlockKind
@@ -30,9 +31,17 @@ class DesktopWorkflowTest {
                 assertTrue(timer.savePreferences(Preferences(focusMinutes = 1, sound = false)))
                 runComposeUiTest {
                     setContent { QuietIntervalApp(timer) }
-                    onNodeWithTag("toggle-details").performClick()
-                    onNodeWithTag("intention").performTextReplacement("Check the release")
-                    onNodeWithTag("start").performClick()
+                    onNodeWithTag("analog-dial", useUnmergedTree = true).assertIsDisplayed()
+                    onNodeWithTag("today-overview").assertExists()
+                    onNodeWithTag("settings").performClick()
+                    onNodeWithTag("clock-digital").performScrollTo().performClick()
+                    onNodeWithContentDescription("Today overview").performScrollTo().performClick()
+                    onNodeWithTag("timer").performClick()
+                    onNodeWithTag("analog-dial", useUnmergedTree = true).assertDoesNotExist()
+                    onNodeWithTag("today-overview").assertDoesNotExist()
+                    onNodeWithTag("toggle-details").performScrollTo().performClick()
+                    onNodeWithTag("intention").performScrollTo().performTextReplacement("Check the release")
+                    onNodeWithTag("start").performScrollTo().performClick()
                     runOnIdle { epoch += 67_000; timer.refresh() }
                     onNodeWithContentDescription("Overtime, +00:07").assertIsDisplayed()
                     onNodeWithTag("add-time").performClick()
@@ -46,9 +55,9 @@ class DesktopWorkflowTest {
                     assertEquals(BlockKind.Focus, timer.journal.value.active?.kind)
                     onNodeWithTag("cancel-phase").performClick()
                     onNodeWithTag("journal").performClick()
-                    onNodeWithText("Check the release").assertIsDisplayed()
+                    onNodeWithText("Check the release").performScrollTo().assertIsDisplayed()
                     onNodeWithText("+7s overtime").assertIsDisplayed()
-                    assertEquals(74_000L, timer.journal.value.entries.single().focusedMillis)
+                    assertEquals(74_000L, timer.journal.value.entries.single { it.kind == BlockKind.Focus }.activeMillis)
                 }
             }
             FileJournal(directory).use { reopened ->
@@ -56,9 +65,9 @@ class DesktopWorkflowTest {
                 runComposeUiTest {
                     setContent { QuietIntervalApp(restored) }
                     onNodeWithTag("journal").performClick()
-                    onNodeWithText("Check the release").assertIsDisplayed()
-                    onNodeWithText("1 focus block").assertIsDisplayed()
-                    assertEquals(1, restored.journal.value.entries.size)
+                    onNodeWithText("Check the release").performScrollTo().assertIsDisplayed()
+                    onNodeWithText("2 completed phases").performScrollTo().assertIsDisplayed()
+                    assertEquals(2, restored.journal.value.entries.size)
                 }
             }
         } finally {

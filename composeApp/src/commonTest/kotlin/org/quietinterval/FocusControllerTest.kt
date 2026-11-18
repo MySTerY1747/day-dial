@@ -47,7 +47,7 @@ class FocusControllerTest {
         restored.refresh()
         assertEquals("+00:05", restored.journal.value.active?.face(f.now)?.time)
         val entry = assertNotNull(restored.finish(active.id))
-        assertEquals(65_000, entry.focusedMillis)
+        assertEquals(65_000, entry.activeMillis)
         assertEquals(5_000, entry.overtimeMillis)
     }
 
@@ -88,7 +88,7 @@ class FocusControllerTest {
         f.storage.failWrite = false
         val entry = assertNotNull(reopened.finish(block.id))
         assertEquals("Write tests", entry.intention)
-        assertEquals(20_000, entry.focusedMillis)
+        assertEquals(20_000, entry.activeMillis)
         assertEquals(0, entry.overtimeMillis)
         assertEquals(entry, reopened.finish(block.id))
         assertEquals(listOf(entry), f.launch().journal.value.entries)
@@ -189,13 +189,13 @@ class FocusControllerTest {
             timer.finishPhase(focus.id)
             val rest = assertNotNull(timer.journal.value.active)
             assertEquals(if (it == 3) BlockKind.LongBreak else BlockKind.ShortBreak, rest.kind)
-            assertEquals(it + 1, timer.journal.value.entries.size)
+            assertEquals(it + 1, timer.journal.value.entries.count { entry -> entry.kind == BlockKind.Focus })
             assertEquals(rest.id, f.launch().journal.value.active?.id)
             if (it == 3) timer.cancelPhase(rest.id) else timer.finishPhase(rest.id)
         }
         assertNull(timer.journal.value.active)
         assertNull(f.notices.pending)
-        assertEquals(4, timer.journal.value.entries.size)
+        assertEquals(7, timer.journal.value.entries.size)
     }
 
     @Test fun preUpgradeJournalKeepsTimingPreferencesAndCanStartWithLastIntention() {
@@ -225,27 +225,28 @@ class FocusControllerTest {
         timer.start(BlockKind.Focus, 1, "Read", category.id)
         f.step(65_000)
         val entry = assertNotNull(timer.finish(timer.journal.value.active!!.id))
+        val zone = TimeZone.of("America/New_York")
         val sunday = LocalDate(2025, 1, 19)
         val monday = LocalDate(2025, 1, 20)
         assertEquals("2025-01-19", entry.startedDay)
-        assertEquals(65_000, timer.journal.value.report(sunday, Period.Day, category.id).totalMillis)
-        assertEquals(0, timer.journal.value.report(monday, Period.Week).totalMillis)
-        assertEquals(65_000, timer.journal.value.report(monday, Period.Month).totalMillis)
+        assertEquals(65_000, timer.journal.value.report(sunday, Period.Day, category.id, zone).focusMillis)
+        assertEquals(0, timer.journal.value.report(monday, Period.Week, zone = zone).focusMillis)
+        assertEquals(65_000, timer.journal.value.report(monday, Period.Month, zone = zone).focusMillis)
 
         assertTrue(timer.setArchived(category.id, true))
         assertEquals("Study", f.launch().journal.value.categoryName(category.id))
         assertTrue(timer.updateEntry(entry.id, "Read notes", null, "Done"))
-        assertEquals(0, timer.journal.value.report(sunday, Period.Day, category.id).totalMillis)
+        assertEquals(0, timer.journal.value.report(sunday, Period.Day, category.id, zone).focusMillis)
         assertTrue(timer.deleteEntry(entry.id))
-        assertEquals(0, timer.journal.value.report(sunday, Period.Day).totalMillis)
+        assertEquals(0, timer.journal.value.report(sunday, Period.Day, zone = zone).focusMillis)
     }
 
     @Test fun unreadableOrFutureJournalIsPreserved() {
-        val store = MemoryStore("""{"schemaVersion":2}""")
+        val store = MemoryStore("""{"schemaVersion":3}""")
         val timer = FocusController(store)
         assertFalse(timer.ready.value)
         assertFalse(timer.start(BlockKind.Focus, 1))
-        assertEquals("""{"schemaVersion":2}""", store.snapshot)
+        assertEquals("""{"schemaVersion":3}""", store.snapshot)
         store.snapshot = null
         timer.load()
         assertTrue(timer.ready.value)

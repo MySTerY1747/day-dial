@@ -6,7 +6,7 @@
     objects = {
         111111111111111111111001 = {isa = PBXBuildFile; fileRef = 111111111111111111111002; };
         111111111111111111111002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuietIntervalApp.swift; sourceTree = "<group>"; };
-        111111111111111111111003 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Quiet Interval.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+        111111111111111111111003 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Day Dial.app"; sourceTree = BUILT_PRODUCTS_DIR; };
         111111111111111111111004 = {isa = PBXGroup; children = (111111111111111111111005, 111111111111111111111006); sourceTree = "<group>"; };
         111111111111111111111005 = {isa = PBXGroup; children = (111111111111111111111002, 111111111111111111111017); path = QuietInterval; sourceTree = "<group>"; };
         111111111111111111111006 = {isa = PBXGroup; children = (111111111111111111111003); name = Products; sourceTree = "<group>"; };

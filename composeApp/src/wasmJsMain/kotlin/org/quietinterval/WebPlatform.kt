@@ -34,8 +34,8 @@ fun main() {
         val startup = document.getElementById("startup") as HTMLElement
         if (status != 0) {
             document.getElementById("startup-message")?.textContent =
-                if (status == 1) "Quiet Interval is already open in another tab. Close that tab, then retry here."
-                else "Open Quiet Interval over HTTPS or localhost in a browser with Web Locks support."
+                if (status == 1) "Day Dial is already open in another tab. Close that tab, then retry here."
+                else "Open Day Dial over HTTPS or localhost in a browser with Web Locks support."
             (document.getElementById("retry") as HTMLElement).hidden = false
         } else {
             val controller = FocusController(BrowserJournal, BrowserAlerts)
@@ -45,7 +45,7 @@ fun main() {
                 SideEffect { startup.hidden = true }
                 FocusHeartbeat(controller)
                 CompositionLocalProvider(LocalInlineEditors provides true) {
-                    QuietIntervalApp(controller)
+                    QuietIntervalApp(controller, prefersReducedMotion = { window.matchMedia("(prefers-reduced-motion: reduce)").matches })
                 }
             }
         }

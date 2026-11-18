@@ -3,13 +3,13 @@
   <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
     <BuildActionEntries>
       <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
-        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="111111111111111111111007" BuildableName="Quiet Interval.app" BlueprintName="QuietInterval" ReferencedContainer="container:QuietInterval.xcodeproj"/>
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="111111111111111111111007" BuildableName="Day Dial.app" BlueprintName="QuietInterval" ReferencedContainer="container:QuietInterval.xcodeproj"/>
       </BuildActionEntry>
     </BuildActionEntries>
   </BuildAction>
   <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB">
     <BuildableProductRunnable runnableDebuggingMode="0">
-      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="111111111111111111111007" BuildableName="Quiet Interval.app" BlueprintName="QuietInterval" ReferencedContainer="container:QuietInterval.xcodeproj"/>
+      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="111111111111111111111007" BuildableName="Day Dial.app" BlueprintName="QuietInterval" ReferencedContainer="container:QuietInterval.xcodeproj"/>
     </BuildableProductRunnable>
   </LaunchAction>
   <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>

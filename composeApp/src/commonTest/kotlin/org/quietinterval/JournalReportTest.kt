@@ -1,0 +1,71 @@
+package org.quietinterval
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlin.test.*
+import kotlin.time.Instant
+
+class JournalReportTest {
+    @Test fun focusAndBreaksKeepExactActiveTimeAcrossMidnightAndRecovery() {
+        val store = object : SnapshotStore {
+            private var snapshot: String? = null
+            override fun read() = snapshot
+            override fun write(snapshot: String) { this.snapshot = snapshot }
+        }
+        var now = Instant.parse("2025-04-19T23:55:00Z").toEpochMilliseconds()
+        fun launch() = FocusController(store, clock = { now }, zone = { TimeZone.UTC })
+        val first = launch()
+        first.start(BlockKind.Focus, 25)
+        now += 2 * MINUTE_MS
+        first.togglePause()
+        now += 5 * MINUTE_MS
+        val resumed = launch()
+        resumed.togglePause()
+        now += 3 * MINUTE_MS
+        val focus = assertNotNull(resumed.journal.value.active)
+        resumed.finishPhase(focus.id)
+        val rest = assertNotNull(resumed.journal.value.active)
+        now += 4 * MINUTE_MS
+
+        val yesterday = LocalDate(2025, 4, 19)
+        val today = LocalDate(2025, 4, 20)
+        val live = resumed.journal.value.report(today, Period.Day, zone = TimeZone.UTC, now = now)
+        assertEquals(3 * MINUTE_MS, live.focusMillis)
+        assertEquals(4 * MINUTE_MS, live.breakMillis)
+        assertTrue(live.entries.getValue(today).single { it.entry.id == rest.id }.inProgress)
+
+        resumed.finishPhase(rest.id)
+        resumed.finishPhase(rest.id)
+        resumed.cancelPhase(resumed.journal.value.active!!.id)
+        val journal = launch().journal.value
+        assertEquals(2, journal.entries.size)
+        assertEquals(2, journal.entries.first().spans?.size)
+        assertEquals(2 * MINUTE_MS, journal.report(yesterday, Period.Day, zone = TimeZone.UTC).focusMillis)
+        assertEquals(3 * MINUTE_MS, journal.report(today, Period.Day, zone = TimeZone.UTC).focusMillis)
+        assertEquals(4 * MINUTE_MS, journal.report(today, Period.Day, zone = TimeZone.UTC).breakMillis)
+        assertEquals(4 * MINUTE_MS, journal.report(today, Period.Day, "a different category", TimeZone.UTC).breakMillis)
+    }
+
+    @Test fun olderRecordsKeepSavedTotalsAndHaveApproximateTimelineWindows() {
+        val journal = decodeJournal("""{
+          "schemaVersion":1,
+          "entries":[{"id":"old","startedAt":1745106000000,"startedDay":"2025-04-20",
+                       "endedAt":1745109600000,"focusedMillis":900000,
+                       "overtimeMillis":0,"intention":"Reading","categoryId":null,"note":""}]
+        }""")
+        assertEquals(2, journal.schemaVersion)
+        val old = journal.entries.single()
+        assertEquals(BlockKind.Focus, old.kind)
+        assertNull(old.spans)
+        assertEquals(60 * MINUTE_MS, old.plotSpans().single().millis)
+        val report = journal.report(LocalDate(2025, 4, 20), Period.Day, zone = TimeZone.UTC)
+        assertEquals(15 * MINUTE_MS, report.focusMillis)
+        assertEquals(0L, report.breakMillis)
+    }
+
+    @Test fun localDayWindowsRespectDaylightSavingTime() {
+        val zone = TimeZone.of("Europe/London")
+        assertEquals(23 * 60 * MINUTE_MS, LocalDate(2025, 3, 30).daySpan(zone).millis)
+        assertEquals(25 * 60 * MINUTE_MS, LocalDate(2025, 10, 26).daySpan(zone).millis)
+    }
+}

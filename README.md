@@ -1,6 +1,6 @@
-# Quiet Interval
+# Day Dial
 
-A free focus timer and private journal for desktop, phones and the browser. Quiet Interval follows your system’s light or dark theme. The timer stays front and centre, with optional intention, categories and notes under **Session details**.
+A free focus timer and private journal for desktop, phones and the browser. Day Dial follows your system’s light or dark theme. The timer stays front and centre, with optional intention, categories and notes under **Session details**.
 
 The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation keeps its journal locally. The web build uses static files without an application backend.
 
@@ -9,11 +9,13 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation k
 1. **Start focus** immediately uses the remembered starting duration. Change that duration before starting with the buttons beside the time or with **Set duration**.
 2. Use **−5 / +5** during focus or a break, even while paused. At 12 minutes of overtime, **+5** gives you five fresh minutes from now. A manual adjustment past zero is silent.
 3. **Finish focus** records the block and starts a break. **Finish break** starts another focus block. Both phases can run into overtime while you decide when to finish. **Cancel** stops the cycle.
-4. Open **Journal** to see the saved time. A new focus block uses the remembered starting duration, independent of the extension or reduction you made to the previous block.
+4. Open **Journal** for focus and break totals, a daily timeline, comparison with the previous period, and week or month charts. Select a day in a chart to open its detailed timeline.
+
+Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is the default and includes an exact readout beneath the hands. Turn off **Today overview** for the timer-only layout. The optional overview shows today’s totals and the last four hours of activity. **Phase animations** controls the brief visual cue when a phase begins.
 
 ## Keyboard shortcuts
 
-The macOS menu bar shows the live time and provides start, pause or resume, finish, cancel, and both time adjustments. The shortcuts work from other apps while Quiet Interval is running. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.
+The macOS menu bar shows the live time and provides start, pause or resume, finish, cancel, and both time adjustments. The shortcuts work from other apps while Day Dial is running. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.
 
 | Ctrl + Shift + | Action |
 | --- | --- |
@@ -52,7 +54,8 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ## Timer, storage and alerts
 
 - The shared timer derives elapsed time from saved wall-clock timestamps and completed active time. Sleep and process restarts count towards a running block. Paused time never counts. Large manual clock adjustments can change elapsed time. Backwards changes clamp the current running segment at zero.
-- Each phase has a stable ID. Finishing focus persists the completed entry and starts the break in the same write. Notes saved during a break update the existing record. Analytics count only focus, on the local calendar date captured when the block starts. Week starts are Mondays. Journals saved with version 1.0 retain existing entries, active timers and starting durations.
+- Each phase has a stable ID. Finishing a phase saves its record and starts the next in the same write. The journal counts finished phases and shows the current phase as in progress. Cancelling drops the unfinished phase. New records capture actual running segments so pauses appear as gaps and each local day receives its own elapsed time. Week starts are Mondays.
+- Day Dial keeps the existing Quiet Interval storage locations and app IDs. Older focus entries preserve their saved totals and local start day. Their timelines use the outer session window because older versions did not record individual pause times. Break history begins with Day Dial 1.2.0.
 - Desktop uses an atomic local file and a process lock. The default location is under Application Support on macOS, Local AppData on Windows and the XDG data directory on Linux. Mobile uses app-private files. The browser uses local storage and grants one tab exclusive access to the journal. Clearing app data or site storage clears the journal.
 - Local alerts depend on OS permission and delivery. Android uses an inexact system alarm in the background, with a foreground check when the app is in use. iOS uses scheduled local notifications. Desktop alerts require the app to be running. Browser alerts use the open page and can be delayed in a backgrounded tab. A closed browser tab delivers no reminder. Compose may fetch a public fallback font when the browser lacks a glyph.
 
@@ -62,14 +65,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ./gradlew :composeApp:desktopTest
 ```
 
-Shared tests cover phase handoffs, live adjustments, pause and recovery, alert delivery, notes, storage failure, duplicate finish, older journals and reporting. The desktop UI test drives a one-minute block into overtime, adjusts it, finishes focus and break, and reopens the on-disk journal. GitHub Actions is configured to build and package on the three desktop hosts and to build Android, iOS simulator and browser targets.
+Shared tests cover phase handoffs, live adjustments, pause and recovery, alert delivery, notes, storage failure, duplicate finish, older journals and reporting across midnight and daylight-saving changes. The desktop UI test switches clock face and home layout, drives a focus and break cycle, and verifies both records on reopening. GitHub Actions is configured to build and package on the three desktop hosts and to build Android, iOS simulator and browser targets.
 
-## Verification for 1.1
-
-- Twelve automated tests passed via `./gradlew :composeApp:desktopTest`. The release build also produced the Mac disk image, Android APK, browser bundle and both arm64 iOS frameworks.
-- On macOS, the disk image launched and recovered an older journal. A native harness registered all nine shortcuts and verified their event dispatch through the JNI bridge. Physical key presses with a different foreground app and menu-bar clicks still need a manual smoke check.
-- On Android and Chromium, the app exercised live adjustments in both phases, manual overtime, finish-to-next-phase transitions, cancellation, and journal persistence. Light and dark layouts were checked at phone and desktop widths.
-- The iOS launcher linked for device and simulator. Runtime checks on iOS, Windows and Linux require their respective hosts.
+For 1.2.0, all 15 desktop tests passed. The Apple silicon disk image passed signature verification, and the app reopened data from the previous version. The Android emulator and Chromium browser smoke tests covered the clock and layout settings, focus and break recording, journal day navigation and persistence after reopening. The iOS device and simulator builds linked successfully. Runtime checks for iOS, Windows and Linux are pending.
 
 ## License
 

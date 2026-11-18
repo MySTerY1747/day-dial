@@ -39,6 +39,7 @@ kotlin {
             api(libs.compose.runtime)
             api(libs.compose.ui)
             implementation(libs.compose.foundation)
+            implementation(libs.compose.animation.core)
             implementation(libs.compose.material3)
             implementation(libs.kotlinx.coroutines)
             implementation(libs.kotlinx.datetime)
@@ -57,8 +58,8 @@ compose.desktop {
         mainClass = "org.quietinterval.desktop.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "Quiet Interval"
-            packageVersion = "1.1.0"
+            packageName = "Day Dial"
+            packageVersion = "1.2.0"
             description = "A focus timer and private journal."
             vendor = "Quiet Interval contributors"
             modules("java.desktop", "java.logging", "jdk.unsupported", "jdk.accessibility")
@@ -69,7 +70,7 @@ compose.desktop {
             windows { iconFile.set(project.file("icons/quiet.ico")) }
             linux {
                 iconFile.set(project.file("icons/quiet.png"))
-                debPackageVersion = "1.1.0"
+                debPackageVersion = "1.2.0"
                 packageName = "quiet-interval"
             }
         }

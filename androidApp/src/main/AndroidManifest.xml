@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
-        android:label="Quiet Interval"
+        android:label="Day Dial"
         android:allowBackup="false"
         android:icon="@drawable/quiet_interval"
         android:theme="@style/Theme.QuietInterval">
