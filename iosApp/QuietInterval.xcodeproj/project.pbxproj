@@ -43,7 +43,7 @@
             name = "Build Kotlin framework";
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/sh;
-            shellScript = "set -e\nif [ \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" != YES ]; then\n  cd \"$SRCROOT/..\"\n  ./gradlew :composeApp:embedAndSignAppleFrameworkForXcode\nfi\n";
+            shellScript = "set -e\nif [ \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" != YES ]; then\n  if [ -z \"$JAVA_HOME\" ]; then\n    JAVA_HOME=$(/usr/libexec/java_home -v 21)\n    export JAVA_HOME\n  fi\n  cd \"$SRCROOT/..\"\n  ./gradlew :composeApp:embedAndSignAppleFrameworkForXcode\nfi\n";
         };
         11111111111111111111100C = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (111111111111111111111001); runOnlyForDeploymentPostprocessing = 0; };
         11111111111111111111100D = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };

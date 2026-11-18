@@ -26,7 +26,7 @@ Install a JDK 21 distribution and set `JAVA_HOME` to that JDK. The Gradle wrappe
 | Linux package | Run `./gradlew :composeApp:packageDeb` on Debian or Ubuntu with `fakeroot` installed. |
 | Android | Install Android SDK Platform 37.0 and Build Tools 36.0.0. Point `ANDROID_HOME` at the SDK. Run `./gradlew :androidApp:assembleDebug` and install the APK from `androidApp/build/outputs/apk/debug`. The distributed APK uses debug signing. |
 | iOS | On an Apple silicon Mac, install Xcode 26.4 and a compatible iOS simulator runtime. Open `iosApp/QuietInterval.xcodeproj`, select the QuietInterval scheme and run. The Xcode target builds the Kotlin framework through Gradle. Running on a physical device requires signing with your own development team. |
-| Browser preview | Run `./gradlew :composeApp:wasmJsBrowserDistribution`. Serve `composeApp/build/dist/wasmJs/productionExecutable` over HTTPS or localhost. Use a browser with WebAssembly GC, WebGL and Web Locks support. |
+| Browser preview | Run `./gradlew :composeApp:wasmJsBrowserDistribution`. Serve `composeApp/build/dist/wasmJs/productionExecutable` over HTTPS or localhost. Use a browser with WebAssembly GC, WebGL 2 and Web Locks support. |
 
 The packaged macOS app targets Apple silicon and macOS 13 or newer. Android targets API 26 or newer at runtime, with target SDK 36. The iOS app targets iOS 18.5 or newer. Windows and Linux use the host’s 64-bit JVM target. See the [Compose platform compatibility table](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html) for the supported environment ranges.
 
@@ -50,6 +50,14 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
 Shared tests exercise pause and recovery, early finish, overtime, deadline replacement, notes, storage failure, duplicate finish and reporting. The desktop UI test drives a one-minute block with a controllable clock and reopens the on-disk journal. GitHub Actions is configured to build and package on the three desktop hosts and to build Android, iOS simulator and browser targets.
+
+## Verification on the development host
+
+- **macOS (Apple silicon)** — Built the disk image, verified the ad-hoc signature, launched the mounted app and checked recovery of an expired block. The desktop Compose test exercises finishing a block and reading the same entry after reopening the on-disk journal. macOS menu-bar clicks and notification delivery still need a manual smoke check.
+- **Android** — Installed the debug APK on an Android 37 emulator. Checked pause and process recovery, background overtime with alerts denied, one deadline notification with alerts allowed, and journal preservation across an APK update.
+- **Browser (Chromium)** — Checked desktop and mobile-width layouts, pause across reload, a real one-minute deadline with the app page closed, overtime on return, a single saved entry and the second-tab lock.
+- **iOS** — Built the Kotlin frameworks and linked the Swift launcher for arm64 device and simulator. The development host has no iOS simulator runtime. Installation and runtime verification are pending.
+- **Windows and Linux** — The shared desktop target and CI packaging jobs cover these platforms. Host-specific installers and runtime behaviour still need verification.
 
 ## License
 
