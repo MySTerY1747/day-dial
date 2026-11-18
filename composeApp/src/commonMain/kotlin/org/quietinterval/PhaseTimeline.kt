@@ -14,25 +14,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlin.math.roundToInt
 
 @Composable
-internal fun TodayOverview(journal: Journal, today: LocalDate, now: Long, openJournal: () -> Unit) {
+internal fun TodayOverview(
+    journal: Journal, today: LocalDate, now: Long, openJournal: () -> Unit, minimumVerticalHeight: Dp = 0.dp,
+) {
     val second = now / 1_000 * 1_000
     val zone = remember(today) { TimeZone.currentSystemDefault() }
     val todayReport = remember(journal, today, second, zone) { journal.report(today, Period.Day, zone = zone, now = second) }
     val entries = remember(journal, second) { journal.visibleEntries(now = second) }
     val range = journal.preferences.homeTimeline
-    Panel(Modifier.fillMaxWidth().testTag("today-overview")) {
+    val direction = journal.preferences.timelineDirection
+    val expand = direction == TimelineDirection.Vertical && minimumVerticalHeight > 0.dp
+    val panelSize = if (expand) Modifier.heightIn(min = minimumVerticalHeight) else Modifier
+    Panel(Modifier.fillMaxWidth().then(panelSize).testTag("today-overview")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { PanelTitle("Today") }
             TextButton(onClick = openJournal) { Text("Open journal") }
@@ -45,7 +57,10 @@ internal fun TodayOverview(journal: Journal, today: LocalDate, now: Long, openJo
             if (range.hours == 1) "Last hour" else "Last ${range.hours} hours",
             color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
         )
-        PhaseTimeline(entries, TimeSpan(second - range.millis, second), zone, journal.preferences.timelineDirection, "Now")
+        PhaseTimeline(
+            entries, TimeSpan(second - range.millis, second), zone, direction, "Now",
+            verticalPlot = if (expand) Modifier.weight(1f) else Modifier.height(154.dp),
+        )
     }
 }
 
@@ -71,12 +86,13 @@ private data class TimelineMark(val focus: Boolean, val span: TimeSpan, val appr
 @Composable
 internal fun PhaseTimeline(
     entries: List<Entry>, window: TimeSpan, zone: TimeZone, direction: TimelineDirection, lastLabel: String? = null,
+    verticalPlot: Modifier = Modifier.height(154.dp),
 ) {
     val marks = remember(entries, window) {
         entries.flatMap { entry ->
             entry.plotSpans().map { it.overlap(window) }.filter { it.millis > 0 }
                 .map { TimelineMark(entry.kind == BlockKind.Focus, it, entry.spans == null) }
-        }
+        }.sortedWith(compareBy<TimelineMark> { !it.approximate }.thenBy { it.span.from })
     }
     val ink = Accent
     val rest = MaterialTheme.colorScheme.tertiary
@@ -87,7 +103,7 @@ internal fun PhaseTimeline(
         TimelineLegend("Focus", ink)
         TimelineLegend("Break", rest)
     }
-    val lanes: @Composable (Modifier) -> Unit = { modifier ->
+    val plot: @Composable (Modifier) -> Unit = { modifier ->
         Canvas(
             modifier.testTag("phase-timeline").semantics {
                 contentDescription = "${direction.name} focus and break timeline, ${marks.size} activity segments"
@@ -95,49 +111,46 @@ internal fun PhaseTimeline(
         ) {
             val length = if (vertical) size.height else size.width
             val breadth = if (vertical) size.width else size.height
-            val thickness = minOf((if (vertical) 14.dp else 9.dp).toPx(), breadth / 4)
-            val focusLane = breadth * .3f - thickness / 2
-            val breakLane = breadth * .7f - thickness / 2
-            val radius = CornerRadius(thickness / 2)
-            fun position(time: Float, lane: Float): Offset =
-                if (vertical) Offset(lane, time) else Offset(time, lane)
-            fun bar(color: Color, time: Float, lane: Float, distance: Float) {
-                val bounds = if (vertical) Size(thickness, distance) else Size(distance, thickness)
-                drawRoundRect(color, position(time, lane), bounds, radius)
-            }
+            if (length < 1f || breadth < 1f) return@Canvas
+            val thickness = minOf((if (vertical) 26.dp else 12.dp).toPx(), breadth)
+            val cross = (breadth - thickness) / 2
+            fun pixel(time: Long): Float =
+                (length * ((time - window.from).toDouble() / duration)).roundToInt().toFloat()
+            fun point(time: Float, across: Float): Offset =
+                if (vertical) Offset(across, time) else Offset(time, across)
+            fun trackSize(span: Float): Size = if (vertical) Size(thickness, span) else Size(span, thickness)
             for (tick in 0..4) {
                 val at = (length - 1f).coerceAtLeast(0f) * tick / 4
-                drawLine(grid, position(at, 0f), position(at, breadth), 1.dp.toPx())
+                drawLine(grid, point(at, 0f), point(at, breadth), 1.dp.toPx())
             }
-            bar(grid, 0f, focusLane, length)
-            bar(grid, 0f, breakLane, length)
-            marks.forEach { mark ->
-                val at = length * ((mark.span.from - window.from).toDouble() / duration).toFloat()
-                val distance = length * (mark.span.millis.toDouble() / duration).toFloat()
-                val color = if (mark.focus) ink else rest
-                bar(
-                    color.copy(alpha = if (mark.approximate) .5f else .9f), at,
-                    if (mark.focus) focusLane else breakLane,
-                    distance.coerceAtLeast(2.dp.toPx()).coerceAtMost(length - at),
-                )
+            val track = Rect(point(0f, cross), trackSize(length))
+            val radius = CornerRadius(thickness / 2)
+            drawRoundRect(grid, track.topLeft, track.size, radius)
+            val clip = Path().apply { addRoundRect(RoundRect(track, radius)) }
+            clipPath(clip) {
+                marks.forEach { mark ->
+                    val at = pixel(mark.span.from).coerceAtMost(length - 1f)
+                    val end = pixel(mark.span.until).coerceIn(at + 1f, length)
+                    val color = if (mark.focus) ink else rest
+                    drawRect(if (mark.approximate) lerp(grid, color, .5f) else color, point(at, cross), trackSize(end - at))
+                }
             }
         }
     }
     val labels: @Composable () -> Unit = {
-        listOf(
-            clockLabel(window.from, zone), clockLabel(window.from + window.millis / 2, zone),
-            lastLabel ?: clockLabel(window.until, zone),
-        ).forEach { label ->
+        for (tick in 0..4 step (if (vertical) 1 else 2)) {
+            val time = window.from + window.millis * tick / 4
+            val label = if (tick == 4) lastLabel ?: clockLabel(time, zone) else clockLabel(time, zone)
             Text(label, color = Muted, fontSize = 11.sp)
         }
     }
     if (vertical) {
-        Row(Modifier.fillMaxWidth().height(154.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().then(verticalPlot), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) { labels() }
-            lanes(Modifier.weight(1f).fillMaxHeight().padding(vertical = 7.dp))
+            plot(Modifier.weight(1f).fillMaxHeight().padding(vertical = 7.dp))
         }
     } else {
-        lanes(Modifier.fillMaxWidth().height(49.dp))
+        plot(Modifier.fillMaxWidth().height(29.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { labels() }
     }
     if (marks.isEmpty()) Text("No activity in this time window.", color = Muted, fontSize = 12.sp)

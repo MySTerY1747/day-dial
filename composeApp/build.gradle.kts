@@ -59,7 +59,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Day Dial"
-            packageVersion = "1.3.0"
+            packageVersion = "1.3.1"
             description = "A focus timer and private journal."
             vendor = "Quiet Interval contributors"
             modules("java.desktop", "java.logging", "jdk.unsupported", "jdk.accessibility")
@@ -70,7 +70,7 @@ compose.desktop {
             windows { iconFile.set(project.file("icons/quiet.ico")) }
             linux {
                 iconFile.set(project.file("icons/quiet.png"))
-                debPackageVersion = "1.3.0"
+                debPackageVersion = "1.3.1"
                 packageName = "quiet-interval"
             }
         }

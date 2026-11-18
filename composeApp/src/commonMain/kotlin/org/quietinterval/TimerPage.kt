@@ -36,7 +36,7 @@ import kotlinx.datetime.LocalDate
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TimerPage(
-    controller: FocusController, journal: Journal, now: Long, today: LocalDate, wide: Boolean,
+    controller: FocusController, journal: Journal, now: Long, today: LocalDate, wide: Boolean, viewportHeight: Dp,
     prefersReducedMotion: () -> Boolean, openJournal: () -> Unit,
 ) {
     val active = journal.active
@@ -316,7 +316,11 @@ internal fun TimerPage(
                 controls()
                 detailPanel()
             }
-            Box(Modifier.weight(1f)) { TodayOverview(journal, today, now, openJournal) }
+            Box(Modifier.weight(1f)) {
+                // Leave room for the page heading and outer padding.
+                val panelHeight = if (viewportHeight < Dp.Infinity) (viewportHeight - 120.dp).coerceAtLeast(500.dp) else 500.dp
+                TodayOverview(journal, today, now, openJournal, minimumVerticalHeight = panelHeight)
+            }
         }
     } else {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp), content = controls)

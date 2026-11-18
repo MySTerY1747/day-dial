@@ -3,6 +3,7 @@ package org.quietinterval.desktop
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.atStartOfDayIn
@@ -42,7 +45,7 @@ class DesktopWorkflowTest {
             override fun write(snapshot: String) { this.snapshot = snapshot }
         }
         val timer = FocusController(store, clock = { epoch }, zone = { zone })
-        runComposeUiTest {
+        runDesktopComposeUiTest(width = 1200, height = 810) {
             setContent { QuietIntervalApp(timer) }
             val dial = onNodeWithTag("analog-dial", useUnmergedTree = true)
             dial.performScrollTo().performTouchInput {
@@ -68,6 +71,7 @@ class DesktopWorkflowTest {
             onNodeWithTag("timer").performClick()
             onNodeWithText("Last 2 hours").performScrollTo().assertIsDisplayed()
             onNodeWithContentDescription("Vertical focus and break timeline, 0 activity segments").assertExists()
+            onNodeWithTag("phase-timeline").assertHeightIsAtLeast(350.dp)
             onNodeWithTag("journal").performClick()
             onNodeWithContentDescription("Vertical focus and break timeline, 0 activity segments").assertExists()
             onNodeWithText("16:00").assertExists()

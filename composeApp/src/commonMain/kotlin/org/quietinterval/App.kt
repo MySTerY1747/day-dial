@@ -66,28 +66,36 @@ fun QuietIntervalApp(
             val sidebar = maxWidth >= 840.dp
             val body: @Composable (Modifier) -> Unit = { viewport ->
                 key(page) {
-                    Column(viewport.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                        BoxWithConstraints(Modifier.widthIn(max = 1080.dp).fillMaxWidth()) {
-                            val wide = maxWidth >= 750.dp
-                            val margin = if (wide) 30.dp else 16.dp
-                            Column(
-                                Modifier.fillMaxWidth().padding(horizontal = margin)
-                                    .padding(top = if (sidebar) 27.dp else 14.dp, bottom = 28.dp),
-                                verticalArrangement = Arrangement.spacedBy(if (wide) 19.dp else 13.dp),
-                            ) {
-                                if (problem != null) {
-                                    Row(
-                                        Modifier.fillMaxWidth().clip(ControlShape).background(OvertimeTint).padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(problem.orEmpty(), Modifier.weight(1f), color = Ink, fontSize = 14.sp)
-                                        if (!ready) TextButton(onClick = controller::load) { Text("Retry") }
+                    BoxWithConstraints(viewport) {
+                        val viewportHeight = maxHeight
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            BoxWithConstraints(Modifier.widthIn(max = 1080.dp).fillMaxWidth()) {
+                                val wide = maxWidth >= 750.dp
+                                val margin = if (wide) 30.dp else 16.dp
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = margin)
+                                        .padding(top = if (sidebar) 27.dp else 14.dp, bottom = 28.dp),
+                                    verticalArrangement = Arrangement.spacedBy(if (wide) 19.dp else 13.dp),
+                                ) {
+                                    if (problem != null) {
+                                        Row(
+                                            Modifier.fillMaxWidth().clip(ControlShape).background(OvertimeTint).padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(problem.orEmpty(), Modifier.weight(1f), color = Ink, fontSize = 14.sp)
+                                            if (!ready) TextButton(onClick = controller::load) { Text("Retry") }
+                                        }
                                     }
-                                }
-                                if (ready) when (page) {
-                                    Page.Timer -> TimerPage(controller, journal, now, today, wide, prefersReducedMotion) { page = Page.Journal }
-                                    Page.Journal -> JournalPage(controller, journal, today, now, wide)
-                                    Page.Settings -> SettingsPage(controller, journal, wide, keyboard)
+                                    if (ready) when (page) {
+                                        Page.Timer -> TimerPage(controller, journal, now, today, wide, viewportHeight, prefersReducedMotion) {
+                                            page = Page.Journal
+                                        }
+                                        Page.Journal -> JournalPage(controller, journal, today, now, wide)
+                                        Page.Settings -> SettingsPage(controller, journal, wide, keyboard)
+                                    }
                                 }
                             }
                         }
