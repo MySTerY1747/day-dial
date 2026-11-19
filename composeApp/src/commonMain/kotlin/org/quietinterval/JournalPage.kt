@@ -1,9 +1,6 @@
 package org.quietinterval
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -12,7 +9,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +41,7 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
     val previous = remember(journal.entries, first, period, category, zone) {
         journal.report(first.minus(period.step), period, category, zone)
     }
+    val agenda = period == Period.Day && journal.preferences.journalDayLayout == JournalDayLayout.Agenda
 
     Heading("Journal", compact = !wide)
     if (!(LocalInlineEditors.current && (editing != null || deleting != null))) {
@@ -84,39 +81,32 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
             }
         }
 
-        Panel(Modifier.fillMaxWidth()) {
-            if (period == Period.Day) {
-                val rows = report.entries[report.from].orEmpty()
-                val points = rows.map { it.entry }
-                val day = report.from.daySpan(zone)
-                val range = journal.preferences.journalTimeline
-                var windowAnchor by remember(report.from, range) { mutableStateOf<Long?>(null) }
-                val latest = if (report.from == today) second else day.until - 1
-                val initial = if (report.from == today) latest else rows.maxOfOrNull { it.span.until - 1 } ?: day.from
-                val window = day.timelineWindow(range, windowAnchor ?: initial)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { PanelTitle("Timeline") }
-                    if (range != TimelineRange.FullDay && window != day) {
-                        TextButton(
-                            onClick = { windowAnchor = window.from - 1 }, enabled = window.from > day.from,
-                            modifier = Modifier.semantics { contentDescription = "Earlier hours" },
-                        ) { Text("Earlier") }
-                        TextButton(
-                            onClick = { windowAnchor = window.until }, enabled = window.until < day.until && window.until <= latest,
-                            modifier = Modifier.semantics { contentDescription = "Later hours" },
-                        ) { Text("Later") }
-                    }
+        if (period == Period.Day) {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                JournalDayLayout.entries.forEach { layout ->
+                    TagButton(
+                        layout.name, layout == journal.preferences.journalDayLayout,
+                        { controller.savePreferences(journal.preferences.copy(journalDayLayout = layout)) },
+                        Modifier.testTag("journal-${layout.name.lowercase()}"),
+                    )
                 }
-                PhaseTimeline(
-                    points, window, zone, journal.preferences.timelineDirection,
-                    lastLabel = "24:00".takeIf { window.until == day.until },
+            }
+            if (!agenda) {
+                JournalDayTimeline(
+                    report.entries[report.from].orEmpty(), report.from, today, second, zone,
+                    journal.preferences.journalTimeline,
                 )
-                if (points.any { it.spans == null }) {
-                    Text("Older records show the whole session window. Totals exclude pauses.", color = Muted, fontSize = 12.sp)
+            }
+        } else {
+            Panel(Modifier.fillMaxWidth()) {
+                PanelTitle(
+                    if (period == Period.Week) "Week by day" else "Monthly calendar",
+                    "Select a day to see its activity.",
+                )
+                JournalDayChart(report.days, today, calendar = period == Period.Month) { picked ->
+                    selectedDay = picked
+                    period = Period.Day
                 }
-            } else {
-                PanelTitle("Time by day", "Select a day to see its timeline.")
-                PeriodChart(report.days, today) { picked -> selectedDay = picked; period = Period.Day }
             }
         }
 
@@ -134,7 +124,7 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
 
         Panel(Modifier.fillMaxWidth().testTag("journal-list")) {
             val count = report.count
-            PanelTitle("Activity", "$count completed ${if (count == 1) "phase" else "phases"}")
+            PanelTitle(if (agenda) "Agenda" else "Activity", "$count completed ${if (count == 1) "phase" else "phases"}")
             if (report.entries.isEmpty()) Text("No focus or break time logged in this period.", color = Muted, fontSize = 14.sp)
             report.entries.entries.toList().asReversed().forEach { (day, rows) ->
                 if (period != Period.Day) {
@@ -142,7 +132,7 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
                 }
                 rows.forEach { row ->
                     HorizontalDivider(color = Line)
-                    ActivityRow(row, journal, zone) { editing = row.entry }
+                    ActivityRow(row, journal, zone, agenda) { editing = row.entry }
                 }
             }
         }
@@ -165,6 +155,37 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
     }
 }
 
+@Composable
+private fun JournalDayTimeline(
+    rows: List<DayEntry>, date: LocalDate, today: LocalDate, now: Long, zone: TimeZone, range: TimelineRange,
+) {
+    val points = rows.map { it.entry }
+    val day = date.daySpan(zone)
+    var anchor by remember(date, range) { mutableStateOf<Long?>(null) }
+    val latest = if (date == today) now else day.until - 1
+    val initial = if (date == today) latest else rows.maxOfOrNull { it.span.until - 1 } ?: day.from
+    val window = day.timelineWindow(range, anchor ?: initial)
+    Panel(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { PanelTitle("Time of day") }
+            if (window != day) {
+                TextButton(
+                    onClick = { anchor = window.from - 1 }, enabled = window.from > day.from,
+                    modifier = Modifier.semantics { contentDescription = "Earlier hours" },
+                ) { Text("Earlier") }
+                TextButton(
+                    onClick = { anchor = window.until }, enabled = window.until < day.until && window.until <= latest,
+                    modifier = Modifier.semantics { contentDescription = "Later hours" },
+                ) { Text("Later") }
+            }
+        }
+        PhaseTimeline(points, window, zone, TimelineDirection.Horizontal, "24:00".takeIf { window.until == day.until })
+        if (points.any { it.spans == null }) {
+            Text("Older records show the whole session window. Totals exclude pauses.", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
 private fun periodTitle(report: Report, period: Period, today: LocalDate): String = when (period) {
     Period.Day -> (if (report.from == today) "Today · " else "") + "${report.from.shortLabel()} ${report.from.year}"
     Period.Week -> "${report.from.shortLabel()} – ${report.until.minus(Period.Day.step).shortLabel()} ${report.until.minus(Period.Day.step).year}"
@@ -181,24 +202,27 @@ private fun periodDifference(current: Long, previous: Long, period: Period): Str
 }
 
 @Composable
-private fun ActivityRow(row: DayEntry, journal: Journal, zone: TimeZone, edit: () -> Unit) {
+private fun ActivityRow(row: DayEntry, journal: Journal, zone: TimeZone, agenda: Boolean, edit: () -> Unit) {
     val entry = row.entry
     val isFocus = entry.kind == BlockKind.Focus
     val tint = if (isFocus) Accent else MaterialTheme.colorScheme.tertiary
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(tint))
+        if (agenda) {
+            Column(Modifier.widthIn(min = 45.dp)) {
+                Text(clockLabel(row.span.from, zone), color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(clockLabel(row.span.until, zone), color = Muted, fontSize = 11.sp)
+            }
+        } else Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(tint))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 if (isFocus) entry.intention.ifBlank { "Focus" } else entry.kind.title,
                 color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             )
-            val hours = "${clockLabel(row.span.from, zone)} – ${clockLabel(row.span.until, zone)}"
-            val detail = when {
-                row.inProgress -> "$hours · In progress"
-                isFocus && entry.categoryId != null -> "$hours · ${journal.categoryName(entry.categoryId)}"
-                else -> hours
-            }
-            Text(detail, color = Muted, fontSize = 12.sp)
+            val detail = listOfNotNull(
+                if (agenda) null else "${clockLabel(row.span.from, zone)} – ${clockLabel(row.span.until, zone)}",
+                if (row.inProgress) "In progress" else entry.categoryId?.takeIf { isFocus }?.let(journal::categoryName),
+            )
+            if (detail.isNotEmpty()) Text(detail.joinToString(" · "), color = Muted, fontSize = 12.sp)
             if (entry.note.isNotBlank()) Text(entry.note, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.End) {
@@ -209,43 +233,6 @@ private fun ActivityRow(row: DayEntry, journal: Journal, zone: TimeZone, edit: (
         }
         if (!row.inProgress) TextButton(onClick = edit) { Text("Edit") }
     }
-}
-
-@Composable
-private fun PeriodChart(days: List<DailyTotal>, today: LocalDate, openDay: (LocalDate) -> Unit) {
-    val peak = (days.maxOfOrNull { it.totalMillis } ?: 0).coerceAtLeast(1)
-    val rest = MaterialTheme.colorScheme.tertiary
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val chartWidth = maxWidth.coerceAtLeast(38.dp * days.size)
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).width(chartWidth).height(133.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (days.size > 10) 3.dp else 8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            days.forEach { day ->
-                Column(
-                    Modifier.weight(1f).fillMaxHeight()
-                        .semantics { contentDescription = "${day.date.shortLabel()}, focus ${focusTime(day.focusMillis)}, breaks ${focusTime(day.breakMillis)}" }
-                        .clickable(enabled = day.date <= today, role = Role.Button) { openDay(day.date) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Bottom,
-                ) {
-                    Column(Modifier.fillMaxWidth(.7f).clip(RoundedCornerShape(5.dp))) {
-                        if (day.breakMillis > 0) {
-                            Box(Modifier.fillMaxWidth().height((day.breakMillis.toDouble() / peak * 110).coerceAtLeast(2.0).dp).background(rest))
-                        }
-                        if (day.focusMillis > 0) {
-                            Box(Modifier.fillMaxWidth().height((day.focusMillis.toDouble() / peak * 110).coerceAtLeast(2.0).dp).background(Accent))
-                        }
-                        if (day.totalMillis == 0L) Box(Modifier.fillMaxWidth().height(3.dp).background(Line))
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(day.date.day.toString(), color = Muted, fontSize = 11.sp)
-                }
-            }
-        }
-    }
-    Text("Purple · Focus    Teal · Breaks", color = Muted, fontSize = 12.sp)
 }
 
 @Composable

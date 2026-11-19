@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +29,7 @@ import kotlinx.datetime.atStartOfDayIn
 import org.quietinterval.BlockKind
 import org.quietinterval.FocusController
 import org.quietinterval.IntervalTheme
+import org.quietinterval.JournalDayLayout
 import org.quietinterval.MINUTE_MS
 import org.quietinterval.PhaseTotal
 import org.quietinterval.Preferences
@@ -99,16 +101,45 @@ class DesktopWorkflowTest {
             onNodeWithContentDescription("Vertical focus and break timeline, 0 activity segments").assertExists()
             onNodeWithTag("phase-timeline").assertHeightIsAtLeast(350.dp)
             onNodeWithTag("journal").performClick()
-            onNodeWithContentDescription("Vertical focus and break timeline, 0 activity segments").assertExists()
+            onNodeWithContentDescription("Horizontal focus and break timeline, 0 activity segments").assertExists()
             onNodeWithText("16:00").assertExists()
             onNodeWithContentDescription("Earlier hours").performScrollTo().performClick()
             onNodeWithText("08:00").assertExists()
             onNodeWithContentDescription("Later hours").performScrollTo().performClick()
             onNodeWithText("16:00").assertExists()
+            onNodeWithTag("journal-agenda").performScrollTo().performClick()
+            onNodeWithTag("phase-timeline").assertDoesNotExist()
         }
         val reopened = FocusController(store, clock = { epoch }, zone = { zone })
         assertEquals(timer.journal.value.preferences, reopened.journal.value.preferences)
         assertEquals(TimelineRange.TwoHours, reopened.journal.value.preferences.homeTimeline)
+        assertEquals(JournalDayLayout.Agenda, reopened.journal.value.preferences.journalDayLayout)
+    }
+
+    @Test fun journalWeekAndCalendarFitAPhoneAndOpenADay() = runDesktopComposeUiTest(width = 320, height = 780) {
+        val zone = TimeZone.currentSystemDefault()
+        var epoch = LocalDate(2025, 1, 19).atStartOfDayIn(zone).toEpochMilliseconds() + 12 * 60 * MINUTE_MS
+        val timer = FocusController(object : SnapshotStore {
+            override fun read(): String? = null
+            override fun write(snapshot: String) = Unit
+        }, clock = { epoch }, zone = { zone })
+        timer.start(BlockKind.Focus, 25, "Read")
+        epoch += 25 * MINUTE_MS
+        timer.finishPhase(timer.journal.value.active!!.id)
+        timer.cancelPhase(timer.journal.value.active!!.id)
+        setContent { QuietIntervalApp(timer) }
+        onNodeWithTag("journal").performClick()
+        onNodeWithText("Week").performClick()
+        assertTrue(onNodeWithTag("week-bars").fetchSemanticsNode().boundsInRoot.width <= 320f)
+        onNodeWithContentDescription("19 Jan, focus 25m, breaks 0s").performScrollTo().performClick()
+        onNodeWithTag("journal-agenda").performScrollTo().performClick()
+        onNodeWithText("Read").performScrollTo().assertIsDisplayed()
+        onNodeWithText("12:00").assertExists()
+        onNodeWithText("Month").performScrollTo().performClick()
+        assertTrue(onNodeWithTag("month-calendar").fetchSemanticsNode().boundsInRoot.width <= 320f)
+        onNodeWithContentDescription("20 Jan, focus 0s, breaks 0s").assertIsNotEnabled()
+        onNodeWithContentDescription("13 Jan, focus 0s, breaks 0s").performScrollTo().performClick()
+        onNodeWithText("13 Jan 2025").assertIsDisplayed()
     }
 
     private fun TouchInjectionScope.minuteTip(minute: Int): Offset {
@@ -153,7 +184,7 @@ class DesktopWorkflowTest {
                     onNodeWithTag("cancel-phase").performClick()
                     onNodeWithTag("journal").performClick()
                     onNodeWithText("Check the release").performScrollTo().assertIsDisplayed()
-                    onNodeWithText("+7s overtime").assertIsDisplayed()
+                    onNodeWithText("+7s overtime").performScrollTo().assertIsDisplayed()
                     assertEquals(74_000L, timer.journal.value.entries.single { it.kind == BlockKind.Focus }.activeMillis)
                 }
             }

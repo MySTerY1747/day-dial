@@ -164,7 +164,7 @@ internal fun PhaseTimeline(
 }
 
 @Composable
-private fun TimelineLegend(title: String, tint: Color) {
+internal fun TimelineLegend(title: String, tint: Color) {
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(tint))
         Text(title, color = Muted, fontSize = 12.sp)

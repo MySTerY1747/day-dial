@@ -97,6 +97,7 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
         }
         Panel(Modifier.fillMaxWidth().testTag("timeline-settings")) {
             PanelTitle("Timelines")
+            Text("Home timeline orientation", color = Ink, fontSize = 15.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 TimelineDirection.entries.forEach { direction ->
                     TagButton(

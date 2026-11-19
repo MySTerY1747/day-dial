@@ -25,6 +25,9 @@ enum class ClockStyle { Analog, Digital }
 enum class TimelineDirection { Horizontal, Vertical }
 
 @Serializable
+enum class JournalDayLayout { Timeline, Agenda }
+
+@Serializable
 enum class TimelineRange(val hours: Int) {
     OneHour(1), TwoHours(2), FourHours(4), EightHours(8), TwelveHours(12), FullDay(24);
 
@@ -45,6 +48,7 @@ data class Preferences(
     val timelineDirection: TimelineDirection = TimelineDirection.Horizontal,
     val homeTimeline: TimelineRange = TimelineRange.FourHours,
     val journalTimeline: TimelineRange = TimelineRange.FullDay,
+    val journalDayLayout: JournalDayLayout = JournalDayLayout.Timeline,
 ) {
     fun duration(kind: BlockKind): Int = when (kind) {
         BlockKind.Focus -> focusMinutes
