@@ -9,15 +9,16 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation k
 1. **Start focus** immediately uses the remembered starting duration. Before starting, drag the minute hand on the analog clock, use the buttons beside the time, or choose **Set duration**.
 2. Use **−5 / +5** during focus or a break, even while paused. At 12 minutes of overtime, **+5** gives you five fresh minutes from now. A manual adjustment past zero is silent.
 3. **Finish focus** records the block and starts a break. **Finish break** starts another focus block. Both phases can run into overtime while you decide when to finish. **Cancel** stops the cycle.
-4. Open **Journal** for focus and break totals, a daily timeline, comparison with the previous period, and week or month charts. Select a day in a chart to open its detailed timeline.
+4. Open **Journal** for a daily timeline or agenda, weekday bars, and a monthly calendar. Select a day to open its activity. Day shows a comparison with the same weekday last week. Week shows the average focus time across the previous four full weeks.
+5. In **Journal**, choose **Edit** to change recorded start and end times. Use **+** to log a past focus session. In the Home timeline, drag a completed interval to move it or drag an edge to resize it. Drag adjustments use one-minute increments and past times must be free of overlapping entries.
 
-Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is the default and includes an exact readout beneath the hands. Turn off **Today overview** for the timer-only layout. **Phase animations** controls the brief visual cue when a phase begins.
+Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is the default and includes an exact readout beneath the hands. Enable **Show second hand** to add the second hand. Turn off **Today overview** for the timer-only layout. **Phase animations** controls the brief visual cue when a phase begins.
 
-Under **Settings → Timelines**, choose a horizontal or vertical layout for both screens and set separate time ranges. Both layouts use one track for focus and breaks, with gaps for idle time. On wide windows, the vertical Home timeline grows with the window. Home shows the last four hours by default. The journal shows a full day by default. For a shorter journal range, use **Earlier** and **Later** to move through that day.
+Under **Settings → Timelines**, choose a horizontal or vertical Home timeline and set separate time ranges for Home and Journal. The vertical Home timeline grows on wide windows. Home shows the last four hours by default. The Journal's horizontal day timeline shows a full day by default. For a shorter range, use **Earlier** and **Later** to move through that day.
 
 ## Keyboard shortcuts
 
-The macOS menu bar shows a timer icon with the current countdown or today's focus total when the timer is idle. Its menu provides start, pause or resume, finish, cancel, and both time adjustments. The shortcuts work from other apps while Day Dial is running. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.
+The macOS menu bar shows the current countdown or today's focus total in hours and minutes. Its menu provides start, pause or resume, finish, cancel, and both time adjustments. The shortcuts work from other apps while Day Dial is running. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.
 
 | Ctrl + Shift + | Action |
 | --- | --- |
@@ -59,7 +60,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 - Each phase has a stable ID. Finishing a phase saves its record and starts the next in the same write. The journal counts finished phases and shows the current phase as in progress. Cancelling drops the unfinished phase. New records capture actual running segments so pauses appear as gaps and each local day receives its own elapsed time. Week starts are Mondays.
 - Day Dial keeps the existing Quiet Interval storage locations and app IDs. Older focus entries preserve their saved totals and local start day. Their timelines use the outer session window because older versions did not record individual pause times. Break history begins with Day Dial 1.2.0.
 - Desktop uses an atomic local file and a process lock. The default location is under Application Support on macOS, Local AppData on Windows and the XDG data directory on Linux. Mobile uses app-private files. The browser uses local storage and grants one tab exclusive access to the journal. Clearing app data or site storage clears the journal.
-- Local alerts depend on OS permission and delivery. Android uses an inexact system alarm in the background, with a foreground check when the app is in use. iOS uses scheduled local notifications. Desktop alerts require the app to be running. Browser alerts use the open page and can be delayed in a backgrounded tab. A closed browser tab delivers no reminder. Compose may fetch a public fallback font when the browser lacks a glyph.
+- Local alerts depend on OS permission and delivery. Android uses an inexact system alarm in the background, with a foreground check when the app is in use. iOS uses scheduled local notifications. Desktop alerts require the app to be running. On macOS, **Alert sound** controls the chime and Notification Center settings control the banner. Browser alerts use the open page and can be delayed in a backgrounded tab. A closed browser tab delivers no reminder. Compose may fetch a public fallback font when the browser lacks a glyph.
 
 ## Tests and CI
 
@@ -67,9 +68,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ./gradlew :composeApp:desktopTest
 ```
 
-Shared tests cover phase handoffs, live adjustments, pause and recovery, alert delivery, notes, storage failure, duplicate finish, older journals and reporting across midnight and daylight-saving changes. Desktop UI tests cover the idle minute-hand gesture, timeline settings and navigation, and a focus and break cycle with saved records. GitHub Actions is configured to build and package on the three desktop hosts and to build Android, iOS simulator and browser targets.
+Shared tests cover phase handoffs, live adjustments, pause and recovery, alert delivery, notes, storage failure, overlap validation, older journals and reporting across midnight and daylight-saving changes. Desktop UI tests cover the idle minute-hand gesture, Home timeline dragging, Journal layouts, manual entries, rescheduling and a saved focus and break cycle. GitHub Actions is configured to build and package on the three desktop hosts and to build Android, iOS simulator and browser targets.
 
-For 1.3.1, all 17 desktop tests passed, including a minimum height check for the wide Home timeline. The Apple silicon disk image passed signature verification and launched with an existing journal. Chromium checks covered window resizing, the single track in both orientations, and visible short breaks. Android checks covered both orientations at 320 dp and preservation of existing history. The iOS device and simulator frameworks built successfully. Runtime checks for iOS, Windows and Linux are pending.
+For 1.4.0, all 29 desktop tests passed. The macOS disk image passed signature verification and launched with a copy of a 1.3.1 journal. The native probe checked the title bar and window controls. The macOS alert bridge was exercised with notification and sound test doubles. Chromium checks covered pointer dragging, Journal views and statistics, manual entry, and the second-hand setting. Android checks verified the upgrade and Journal workflows on a 320 dp wide emulator. Both iOS builds linked successfully. Runtime checks for iOS, Windows and Linux are pending.
 
 ## License
 
