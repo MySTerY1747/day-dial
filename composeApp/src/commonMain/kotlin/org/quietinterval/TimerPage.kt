@@ -319,12 +319,12 @@ internal fun TimerPage(
             Box(Modifier.weight(1f)) {
                 // Leave room for the page heading and outer padding.
                 val panelHeight = if (viewportHeight < Dp.Infinity) (viewportHeight - 120.dp).coerceAtLeast(500.dp) else 500.dp
-                TodayOverview(journal, today, now, openJournal, minimumVerticalHeight = panelHeight)
+                TodayOverview(controller, journal, today, now, openJournal, minimumVerticalHeight = panelHeight)
             }
         }
     } else {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp), content = controls)
-        if (overview) TodayOverview(journal, today, now, openJournal)
+        if (overview) TodayOverview(controller, journal, today, now, openJournal)
         detailPanel()
     }
 }

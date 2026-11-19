@@ -38,6 +38,8 @@ import org.quietinterval.Preferences
 import org.quietinterval.QuietIntervalApp
 import org.quietinterval.SnapshotStore
 import org.quietinterval.TimelineRange
+import org.quietinterval.TimelineDirection
+import org.quietinterval.TimeSpan
 import java.nio.file.Files
 import kotlin.math.PI
 import kotlin.math.cos
@@ -198,6 +200,47 @@ class DesktopWorkflowTest {
         onNodeWithText("18 Jan 2025").performScrollTo().assertIsDisplayed()
         onNodeWithText("09:15 – 10:00").performScrollTo().assertIsDisplayed()
         assertEquals(45 * MINUTE_MS, timer.journal.value.entries.single().activeMillis)
+    }
+
+    @Test fun homeTimelineMovesAndResizesCompletedPhases() = runDesktopComposeUiTest(width = 1200, height = 810) {
+        val zone = TimeZone.currentSystemDefault()
+        val beginning = LocalDate(2025, 1, 19).atStartOfDayIn(zone).toEpochMilliseconds() + 11 * 60 * MINUTE_MS
+        fun minute(value: Int) = beginning + value * MINUTE_MS
+        var epoch = minute(180)
+        val timer = FocusController(object : SnapshotStore {
+            override fun read(): String? = null
+            override fun write(snapshot: String) = Unit
+        }, clock = { epoch }, zone = { zone })
+        timer.start(BlockKind.ShortBreak, 20)
+        epoch = minute(200)
+        timer.finishPhase(timer.journal.value.active!!.id)
+        timer.cancelPhase(timer.journal.value.active!!.id)
+        epoch = minute(240)
+        timer.addFocusEntry(TimeSpan(minute(120), minute(150)), "Focus", null, "")
+        timer.savePreferences(Preferences(timelineDirection = TimelineDirection.Vertical))
+        setContent { QuietIntervalApp(timer) }
+        val chart = onNodeWithTag("phase-timeline")
+        chart.performScrollTo().performTouchInput { dragTimeline(135, 145, vertical = true) }
+        runOnIdle { assertEquals(minute(130), timer.journal.value.entries.single { it.kind == BlockKind.Focus }.startedAt) }
+        chart.performTouchInput { dragTimeline(199, 209, vertical = true) }
+        runOnIdle { assertEquals(minute(210), timer.journal.value.entries.single { it.kind == BlockKind.ShortBreak }.endedAt) }
+        chart.performTouchInput { dragTimeline(195, 145, vertical = true) }
+        onNodeWithText("This time overlaps another focus or break.").assertExists()
+        assertEquals(minute(180), timer.journal.value.entries.single { it.kind == BlockKind.ShortBreak }.startedAt)
+
+        onNodeWithTag("settings").performClick()
+        onNodeWithTag("timeline-horizontal").performScrollTo().performClick()
+        onNodeWithTag("timer").performClick()
+        chart.performScrollTo().performTouchInput { dragTimeline(131, 136, vertical = false) }
+        assertEquals(minute(135), timer.journal.value.entries.single { it.kind == BlockKind.Focus }.startedAt)
+    }
+
+    private fun TouchInjectionScope.dragTimeline(from: Int, to: Int, vertical: Boolean) {
+        fun point(minute: Int): Offset = if (vertical) Offset(center.x, height * minute / 240f)
+            else Offset(width * minute / 240f, center.y)
+        down(point(from))
+        moveTo(point(to))
+        up()
     }
 
     private fun TouchInjectionScope.minuteTip(minute: Int): Offset {

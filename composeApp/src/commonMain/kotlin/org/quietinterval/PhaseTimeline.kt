@@ -9,7 +9,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,11 +35,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlin.math.roundToInt
 
 @Composable
 internal fun TodayOverview(
-    journal: Journal, today: LocalDate, now: Long, openJournal: () -> Unit, minimumVerticalHeight: Dp = 0.dp,
+    controller: FocusController, journal: Journal, today: LocalDate, now: Long, openJournal: () -> Unit,
+    minimumVerticalHeight: Dp = 0.dp,
 ) {
     val second = now / 1_000 * 1_000
     val zone = remember(today) { TimeZone.currentSystemDefault() }
@@ -62,7 +65,16 @@ internal fun TodayOverview(
         PhaseTimeline(
             entries, TimeSpan(second - range.millis, second), zone, direction, "Now",
             verticalPlot = if (expand) Modifier.weight(1f) else Modifier.height(154.dp),
-        )
+            liveEntryId = journal.active?.id,
+        ) { edit ->
+            val current = controller.journal.value
+            val entry = current.entries.firstOrNull { it.id == edit.entry.id && it.window == edit.entry.window }
+            if (entry == null) "This entry changed. Try again." else {
+                current.entryTimeError(edit.window, controller.now.value, entry.id) ?:
+                    if (controller.updateEntry(entry.id, entry.intention, entry.categoryId, entry.note, edit.window)) null
+                    else "The entry could not be saved. Try again."
+            }
+        }
     }
 }
 
@@ -88,23 +100,30 @@ internal fun PhaseTotal(
     }
 }
 
-private data class TimelineMark(val focus: Boolean, val span: TimeSpan, val approximate: Boolean)
-
 @Composable
 internal fun PhaseTimeline(
     entries: List<Entry>, window: TimeSpan, zone: TimeZone, direction: TimelineDirection, lastLabel: String? = null,
-    verticalPlot: Modifier = Modifier.height(154.dp),
+    verticalPlot: Modifier = Modifier.height(154.dp), liveEntryId: String? = null,
+    onReschedule: ((TimelineDrag) -> String?)? = null,
 ) {
-    val marks = remember(entries, window) {
-        entries.flatMap { entry ->
-            entry.plotSpans().map { it.overlap(window) }.filter { it.millis > 0 }
-                .map { TimelineMark(entry.kind == BlockKind.Focus, it, entry.spans == null) }
-        }.sortedWith(compareBy<TimelineMark> { !it.approximate }.thenBy { it.span.from })
+    var drag by remember(direction) { mutableStateOf<TimelineDrag?>(null) }
+    var editError by remember(direction) { mutableStateOf<String?>(null) }
+    val visibleTime = drag?.viewport ?: window
+    val marks = remember(entries, visibleTime, drag, zone) {
+        val moved = drag
+        entries.flatMap { original ->
+            val entry = if (moved?.entry?.id == original.id) original.rescheduled(moved.window, zone) else original
+            entry.plotSpans().map { it.overlap(visibleTime) }.filter { it.millis > 0 }.map { TimelineMark(entry, it) }
+        }.sortedWith(compareBy<TimelineMark> { it.entry.spans != null }.thenBy { it.span.from })
     }
+    val dragInput = if (onReschedule == null) Modifier else timelineDragModifier(
+        direction, window, marks, liveEntryId,
+        show = { drag = it; if (it != null) editError = null },
+        save = { editError = onReschedule(it) },
+    )
     val ink = Accent
     val rest = MaterialTheme.colorScheme.tertiary
     val grid = Line
-    val duration = window.millis.coerceAtLeast(1)
     val vertical = direction == TimelineDirection.Vertical
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         TimelineLegend("Focus", ink)
@@ -112,7 +131,7 @@ internal fun PhaseTimeline(
     }
     val plot: @Composable (Modifier) -> Unit = { modifier ->
         Canvas(
-            modifier.testTag("phase-timeline").semantics {
+            modifier.then(dragInput).testTag("phase-timeline").semantics {
                 contentDescription = "${direction.name} focus and break timeline, ${marks.size} activity segments"
             },
         ) {
@@ -121,8 +140,7 @@ internal fun PhaseTimeline(
             if (length < 1f || breadth < 1f) return@Canvas
             val thickness = minOf((if (vertical) 26.dp else 12.dp).toPx(), breadth)
             val cross = (breadth - thickness) / 2
-            fun pixel(time: Long): Float =
-                (length * ((time - window.from).toDouble() / duration)).roundToInt().toFloat()
+            fun pixel(time: Long) = visibleTime.timelinePixel(time, length)
             fun point(time: Float, across: Float): Offset =
                 if (vertical) Offset(across, time) else Offset(time, across)
             fun trackSize(span: Float): Size = if (vertical) Size(thickness, span) else Size(span, thickness)
@@ -138,15 +156,15 @@ internal fun PhaseTimeline(
                 marks.forEach { mark ->
                     val at = pixel(mark.span.from).coerceAtMost(length - 1f)
                     val end = pixel(mark.span.until).coerceIn(at + 1f, length)
-                    val color = if (mark.focus) ink else rest
-                    drawRect(if (mark.approximate) lerp(grid, color, .5f) else color, point(at, cross), trackSize(end - at))
+                    val color = if (mark.entry.kind == BlockKind.Focus) ink else rest
+                    drawRect(if (mark.entry.spans == null) lerp(grid, color, .5f) else color, point(at, cross), trackSize(end - at))
                 }
             }
         }
     }
     val labels: @Composable () -> Unit = {
         for (tick in 0..4 step (if (vertical) 1 else 2)) {
-            val time = window.from + window.millis * tick / 4
+            val time = visibleTime.from + visibleTime.millis * tick / 4
             val label = if (tick == 4) lastLabel ?: clockLabel(time, zone) else clockLabel(time, zone)
             Text(label, color = Muted, fontSize = 11.sp)
         }
@@ -161,6 +179,14 @@ internal fun PhaseTimeline(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { labels() }
     }
     if (marks.isEmpty()) Text("No activity in this time window.", color = Muted, fontSize = 12.sp)
+    if (onReschedule != null && (drag != null || editError != null || marks.any { it.entry.id != liveEntryId })) {
+        val changed = drag
+        Text(
+            editError ?: if (changed == null) "Drag to move. Drag an edge to resize."
+                else "${clockLabel(changed.window.from, zone)} – ${clockLabel(changed.window.until, zone)}",
+            color = if (editError == null) Muted else MaterialTheme.colorScheme.error, fontSize = 12.sp,
+        )
+    }
 }
 
 @Composable
