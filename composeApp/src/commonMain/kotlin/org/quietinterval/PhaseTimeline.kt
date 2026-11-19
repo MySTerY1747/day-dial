@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,14 +71,19 @@ internal fun PhaseTotal(
     name: String, millis: Long, color: Color, tint: Color, modifier: Modifier = Modifier, comparison: String? = null,
 ) {
     Column(
-        modifier.clip(ControlShape).background(tint).padding(horizontal = 13.dp, vertical = 12.dp),
+        modifier.clip(ControlShape).background(tint).padding(horizontal = 10.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(color))
             Text(name, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
-        Text(focusTime(millis), color = Ink, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            focusTime(millis), color = Ink, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
+            maxLines = 1, softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 27.sp, stepSize = 1.sp),
+        )
         if (comparison != null) Text(comparison, color = Muted, fontSize = 12.sp)
     }
 }

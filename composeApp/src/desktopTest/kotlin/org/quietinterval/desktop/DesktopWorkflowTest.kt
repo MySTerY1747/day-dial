@@ -1,6 +1,11 @@
 package org.quietinterval.desktop
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -11,16 +16,20 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.atStartOfDayIn
 import org.quietinterval.BlockKind
 import org.quietinterval.FocusController
+import org.quietinterval.IntervalTheme
 import org.quietinterval.MINUTE_MS
+import org.quietinterval.PhaseTotal
 import org.quietinterval.Preferences
 import org.quietinterval.QuietIntervalApp
 import org.quietinterval.SnapshotStore
@@ -36,6 +45,22 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class DesktopWorkflowTest {
+    @Test fun longSidebarTotalFitsOnOneLine() = runComposeUiTest {
+        setContent {
+            IntervalTheme {
+                Box(Modifier.width(92.dp)) {
+                    PhaseTotal("Focus", 5_620_000, Color.Magenta, Color.Transparent)
+                }
+            }
+        }
+        onNodeWithText("1h 33m 40s").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { read ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            assertTrue(read(layouts))
+            assertEquals(1, layouts.single().lineCount)
+            assertTrue(!layouts.single().isLineEllipsized(0))
+        }
+    }
+
     @Test fun dragTheIdleHandAndBrowseShorterTimelines() {
         val zone = TimeZone.currentSystemDefault()
         val epoch = LocalDate(2025, 1, 19).atStartOfDayIn(zone).toEpochMilliseconds() + 13 * 60 * MINUTE_MS
