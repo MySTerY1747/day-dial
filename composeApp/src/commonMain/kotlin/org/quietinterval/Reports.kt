@@ -51,6 +51,16 @@ internal fun TimeSpan.timelineWindow(range: TimelineRange, anchor: Long): TimeSp
     return TimeSpan(start, minOf(start + range.millis, until))
 }
 
+internal fun Journal.fourWeekFocusAverage(on: LocalDate, categoryId: String?, zone: TimeZone): Long {
+    var week = Period.Week.start(on)
+    var total = 0L
+    repeat(4) {
+        week = week.minus(Period.Week.step)
+        total += report(week, Period.Week, categoryId, zone).focusMillis
+    }
+    return total / 4
+}
+
 fun Journal.visibleEntries(categoryId: String? = null, now: Long? = null): List<Entry> {
     val live = now?.let { active?.asEntry(it) }
     val all = if (live == null) entries else entries + live

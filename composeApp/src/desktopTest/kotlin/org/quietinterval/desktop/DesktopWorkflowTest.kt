@@ -130,6 +130,7 @@ class DesktopWorkflowTest {
         setContent { QuietIntervalApp(timer) }
         onNodeWithTag("journal").performClick()
         onNodeWithText("Week").performClick()
+        onNodeWithText("Previous 4 full weeks").assertExists()
         assertTrue(onNodeWithTag("week-bars").fetchSemanticsNode().boundsInRoot.width <= 320f)
         onNodeWithContentDescription("19 Jan, focus 25m, breaks 0s").performScrollTo().performClick()
         onNodeWithTag("journal-agenda").performScrollTo().performClick()

@@ -6,6 +6,25 @@ import kotlin.test.*
 import kotlin.time.Instant
 
 class JournalReportTest {
+    @Test fun weeklyAverageUsesFourCompleteWeeksIncludingEmptyOnes() {
+        val zone = TimeZone.UTC
+        fun focus(date: String, minutes: Long, category: String) = LocalDate.parse(date).daySpan(zone).let { day ->
+            val duration = minutes * MINUTE_MS
+            val end = day.from + duration
+            Entry(date, day.from, date, end, duration, 0, "", category, "", spans = listOf(TimeSpan(day.from, end)))
+        }
+        val journal = Journal(entries = listOf(
+            focus("2024-12-16", 480, "Work"),
+            focus("2025-01-06", 120, "Work"),
+            focus("2025-01-14", 60, "Work"),
+            focus("2025-01-19", 60, "Study"),
+            focus("2025-01-20", 480, "Work"),
+        ))
+        val week = LocalDate(2025, 1, 24)
+        assertEquals(60 * MINUTE_MS, journal.fourWeekFocusAverage(week, null, zone))
+        assertEquals(45 * MINUTE_MS, journal.fourWeekFocusAverage(week, "Work", zone))
+    }
+
     @Test fun focusAndBreaksKeepExactActiveTimeAcrossMidnightAndRecovery() {
         val store = object : SnapshotStore {
             private var snapshot: String? = null

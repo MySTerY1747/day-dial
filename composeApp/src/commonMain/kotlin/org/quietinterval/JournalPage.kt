@@ -76,6 +76,19 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
                     Modifier.weight(1f), periodDifference(report.breakMillis, previous.breakMillis, period),
                 )
             }
+            if (period == Period.Week) {
+                val average = remember(journal.entries, first, category, zone) {
+                    journal.fourWeekFocusAverage(first, category, zone)
+                }
+                HorizontalDivider(color = Line)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Average focus per week", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Previous 4 full weeks", color = Muted, fontSize = 12.sp)
+                    }
+                    Text(focusTime(average), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             if (report.entries.values.any { rows -> rows.any { it.inProgress } }) {
                 Text("Includes the current phase.", color = Muted, fontSize = 12.sp)
             }
