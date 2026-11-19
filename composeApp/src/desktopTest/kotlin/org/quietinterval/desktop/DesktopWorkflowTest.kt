@@ -118,17 +118,25 @@ class DesktopWorkflowTest {
 
     @Test fun journalWeekAndCalendarFitAPhoneAndOpenADay() = runDesktopComposeUiTest(width = 320, height = 780) {
         val zone = TimeZone.currentSystemDefault()
-        var epoch = LocalDate(2025, 1, 19).atStartOfDayIn(zone).toEpochMilliseconds() + 12 * 60 * MINUTE_MS
+        val noon = 12 * 60 * MINUTE_MS
+        var epoch = LocalDate(2025, 1, 12).atStartOfDayIn(zone).toEpochMilliseconds() + noon
         val timer = FocusController(object : SnapshotStore {
             override fun read(): String? = null
             override fun write(snapshot: String) = Unit
         }, clock = { epoch }, zone = { zone })
+        timer.start(BlockKind.Focus, 25, "Prior week")
+        epoch += 10 * MINUTE_MS
+        timer.finishPhase(timer.journal.value.active!!.id)
+        timer.cancelPhase(timer.journal.value.active!!.id)
+        epoch = LocalDate(2025, 1, 19).atStartOfDayIn(zone).toEpochMilliseconds() + noon
         timer.start(BlockKind.Focus, 25, "Read")
         epoch += 25 * MINUTE_MS
         timer.finishPhase(timer.journal.value.active!!.id)
         timer.cancelPhase(timer.journal.value.active!!.id)
         setContent { QuietIntervalApp(timer) }
         onNodeWithTag("journal").performClick()
+        onNodeWithText("12 Jan · 10m focus").assertExists()
+        onNodeWithText("+15m").assertExists()
         onNodeWithText("Week").performClick()
         onNodeWithText("Previous 4 full weeks").assertExists()
         assertTrue(onNodeWithTag("week-bars").fetchSemanticsNode().boundsInRoot.width <= 320f)

@@ -80,14 +80,17 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
                 val average = remember(journal.entries, first, category, zone) {
                     journal.fourWeekFocusAverage(first, category, zone)
                 }
-                HorizontalDivider(color = Line)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Average focus per week", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text("Previous 4 full weeks", color = Muted, fontSize = 12.sp)
-                    }
-                    Text(focusTime(average), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                JournalStat("Average focus per week", "Previous 4 full weeks", focusTime(average))
+            }
+            if (period == Period.Day) {
+                val weekday = first.minus(Period.Week.step)
+                val lastWeekFocus = remember(journal.entries, weekday, category, zone) {
+                    journal.report(weekday, Period.Day, category, zone).focusMillis
                 }
+                JournalStat(
+                    "Same weekday last week", "${weekday.shortLabel()} · ${focusTime(lastWeekFocus)} focus",
+                    durationDelta(report.focusMillis, lastWeekFocus) ?: "No change",
+                )
             }
             if (report.entries.values.any { rows -> rows.any { it.inProgress } }) {
                 Text("Includes the current phase.", color = Muted, fontSize = 12.sp)
@@ -205,12 +208,27 @@ private fun periodTitle(report: Report, period: Period, today: LocalDate): Strin
     Period.Month -> "${monthName(report.from.month)} ${report.from.year}"
 }
 
-private fun periodDifference(current: Long, previous: Long, period: Period): String {
+@Composable
+private fun JournalStat(label: String, detail: String, value: String) {
+    HorizontalDivider(color = Line)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(detail, color = Muted, fontSize = 12.sp)
+        }
+        Text(value, color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun periodDifference(current: Long, previous: Long, period: Period): String =
+    durationDelta(current, previous)?.let { "$it vs ${period.previous}" } ?: "Same as ${period.previous}"
+
+private fun durationDelta(current: Long, previous: Long): String? {
     val delta = (current / 1_000 - previous / 1_000) * 1_000
     return when {
-        delta > 0 -> "+${focusTime(delta)} vs ${period.previous}"
-        delta < 0 -> "−${focusTime(-delta)} vs ${period.previous}"
-        else -> "Same as ${period.previous}"
+        delta > 0 -> "+${focusTime(delta)}"
+        delta < 0 -> "−${focusTime(-delta)}"
+        else -> null
     }
 }
 
