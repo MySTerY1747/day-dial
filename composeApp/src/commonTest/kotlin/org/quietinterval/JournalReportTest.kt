@@ -91,6 +91,14 @@ class JournalReportTest {
         assertEquals(25 * 60 * MINUTE_MS, LocalDate(2025, 10, 26).daySpan(zone).millis)
     }
 
+    @Test fun entryTimeInputRejectsSkippedHoursAndKeepsAnUnchangedRepeatedHour() {
+        val zone = TimeZone.of("Europe/London")
+        assertNull(parseEntryTime("2025-03-30 01:30", zone))
+        val repeated = Instant.parse("2025-10-26T01:30:54.123Z").toEpochMilliseconds()
+        assertEquals(repeated, parseEntryTime(entryTimeText(repeated, zone), zone, repeated))
+        assertEquals(Instant.parse("2025-03-30T01:30:00Z").toEpochMilliseconds(), parseEntryTime("2025-03-30 02:30", zone))
+    }
+
     @Test fun shorterTimelinesPageWithinTheSelectedDay() {
         val zone = TimeZone.of("Europe/London")
         val spring = LocalDate(2025, 3, 30).daySpan(zone)

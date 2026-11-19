@@ -155,11 +155,18 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
     }
 
     editing?.let { entry ->
-        EditEntry(entry, journal, { editing = null }, {
+        JournalEntryEditor(entry, journal, now, zone, { editing = null }, {
             editing = null
             deleting = entry
-        }) { name, id, note ->
-            if (controller.updateEntry(entry.id, name, id, note)) editing = null
+        }) { name, id, note, window ->
+            controller.updateEntry(entry.id, name, id, note, window).also { saved ->
+                if (saved) {
+                    editing = null
+                    if (period == Period.Day && window != entry.window) {
+                        selectedDay = localDay(window.from, zone).takeUnless { it == today }
+                    }
+                }
+            }
         }
     }
     deleting?.let { entry ->
@@ -264,35 +271,4 @@ private fun ActivityRow(row: DayEntry, journal: Journal, zone: TimeZone, agenda:
         }
         if (!row.inProgress) TextButton(onClick = edit) { Text("Edit") }
     }
-}
-
-@Composable
-private fun EditEntry(
-    entry: Entry, journal: Journal, close: () -> Unit, delete: () -> Unit, save: (String, String?, String) -> Unit,
-) {
-    var intention by remember(entry.id) { mutableStateOf(entry.intention) }
-    var category by remember(entry.id) { mutableStateOf(entry.categoryId) }
-    var note by remember(entry.id) { mutableStateOf(entry.note) }
-    val focus = entry.kind == BlockKind.Focus
-    EditorPrompt(
-        onDismissRequest = close, title = { Text(if (focus) "Edit focus block" else "Edit break") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                if (focus) {
-                    OutlinedTextField(
-                        intention, { intention = it.take(160) }, Modifier.fillMaxWidth(),
-                        singleLine = true, label = { Text("Intention") },
-                    )
-                    CategoryPicker(journal.categories, category, { category = it })
-                }
-                OutlinedTextField(
-                    note, { note = it.take(20_000) }, Modifier.fillMaxWidth(),
-                    label = { Text("Notes") }, minLines = 2, maxLines = 4,
-                )
-                TextButton(onClick = delete) { Text("Delete entry", color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = { TextButton(onClick = { save(intention, category, note) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
-    )
 }

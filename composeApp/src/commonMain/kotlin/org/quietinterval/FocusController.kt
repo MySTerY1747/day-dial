@@ -194,12 +194,15 @@ class FocusController(
         if (current.active?.id == id) save(current.copy(active = null))
     }
 
-    fun updateEntry(id: String, intention: String, categoryId: String?, note: String): Boolean {
+    fun updateEntry(id: String, intention: String, categoryId: String?, note: String, window: TimeSpan? = null): Boolean {
         val current = data.value
-        return save(current.copy(entries = current.entries.map {
-            if (it.id == id) it.copy(intention = intention.trim().take(160), categoryId = categoryId, note = note.take(20_000))
-            else it
-        }))
+        val entry = current.entries.firstOrNull { it.id == id } ?: return false
+        val timed = if (window == null || window == entry.window) entry else {
+            if (current.entryTimeError(window, clock(), id) != null) return false
+            entry.rescheduled(window, zone())
+        }
+        val updated = timed.copy(intention = intention.trim().take(160), categoryId = categoryId, note = note.take(20_000))
+        return save(current.copy(entries = current.entries.map { if (it.id == id) updated else it }))
     }
 
     fun deleteEntry(id: String): Boolean =

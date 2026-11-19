@@ -82,6 +82,39 @@ class FocusControllerTest {
         assertEquals(BlockKind.ShortBreak, f.notices.sent.single().kind)
     }
 
+    @Test fun reschedulingPreservesPausesAndRejectsConflictsBeforeWriting() {
+        val f = Fixture(initialTime = "2025-01-20T00:00:00Z")
+        val timer = f.launch()
+        val start = f.now
+        val minute = MINUTE_MS
+        timer.start(BlockKind.Focus, 20, "Read")
+        f.step(10 * minute)
+        timer.togglePause()
+        f.step(5 * minute)
+        timer.togglePause()
+        f.step(15 * minute)
+        val focus = assertNotNull(timer.finish(timer.journal.value.active!!.id))
+        f.step(5 * minute)
+        timer.finishPhase(timer.journal.value.active!!.id)
+        timer.cancelPhase(timer.journal.value.active!!.id)
+        val moved = TimeSpan(start - 15 * minute, start + 15 * minute)
+        assertTrue(timer.updateEntry(focus.id, focus.intention, null, "Kept", moved))
+        val saved = f.launch().journal.value.entries.first()
+        assertEquals("2025-01-19", saved.startedDay)
+        assertEquals(25 * minute, saved.activeMillis)
+        assertEquals(5 * minute, saved.overtimeMillis)
+        assertEquals(listOf(TimeSpan(moved.from, start - 5 * minute), TimeSpan(start, moved.until)), saved.spans)
+        assertEquals("Kept", saved.note)
+
+        val before = f.storage.snapshot
+        assertFalse(timer.updateEntry(focus.id, "", null, "", TimeSpan(start + 10 * minute, start + 32 * minute)))
+        assertFalse(timer.updateEntry(focus.id, "", null, "", TimeSpan(start, start)))
+        assertFalse(timer.updateEntry(focus.id, "", null, "", TimeSpan(start, f.now + minute)))
+        assertEquals(before, f.storage.snapshot)
+        assertTrue(timer.updateEntry(focus.id, focus.intention, null, "Kept", TimeSpan(moved.from + 2 * minute, moved.until)))
+        assertEquals(23 * minute, timer.journal.value.entries.first().activeMillis)
+    }
+
     @Test fun earlyFinishPersistsNotesAndIsIdempotentAfterWriteFailure() {
         val f = Fixture()
         val timer = f.launch()

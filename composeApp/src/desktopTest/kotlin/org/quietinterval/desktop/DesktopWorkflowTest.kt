@@ -2,6 +2,7 @@ package org.quietinterval.desktop
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,7 @@ import org.quietinterval.BlockKind
 import org.quietinterval.FocusController
 import org.quietinterval.IntervalTheme
 import org.quietinterval.JournalDayLayout
+import org.quietinterval.LocalInlineEditors
 import org.quietinterval.MINUTE_MS
 import org.quietinterval.PhaseTotal
 import org.quietinterval.Preferences
@@ -149,6 +151,33 @@ class DesktopWorkflowTest {
         onNodeWithContentDescription("20 Jan, focus 0s, breaks 0s").assertIsNotEnabled()
         onNodeWithContentDescription("13 Jan, focus 0s, breaks 0s").performScrollTo().performClick()
         onNodeWithText("13 Jan 2025").assertIsDisplayed()
+    }
+
+    @Test fun journalEditorMovesAnEntryToAnotherDay() = runDesktopComposeUiTest(width = 320, height = 780) {
+        val zone = TimeZone.currentSystemDefault()
+        var epoch = LocalDate(2025, 1, 19).atStartOfDayIn(zone).toEpochMilliseconds() + 12 * 60 * MINUTE_MS
+        val timer = FocusController(object : SnapshotStore {
+            override fun read(): String? = null
+            override fun write(snapshot: String) = Unit
+        }, clock = { epoch }, zone = { zone })
+        timer.start(BlockKind.Focus, 25, "Edited focus")
+        epoch += 25 * MINUTE_MS
+        timer.finishPhase(timer.journal.value.active!!.id)
+        timer.cancelPhase(timer.journal.value.active!!.id)
+        setContent {
+            CompositionLocalProvider(LocalInlineEditors provides true) { QuietIntervalApp(timer) }
+        }
+        onNodeWithTag("journal").performClick()
+        onNodeWithText("Edit").performScrollTo().performClick()
+        onNodeWithTag("entry-start").performScrollTo().performTextReplacement("2025-01-18 12:00")
+        onNodeWithTag("entry-end").performScrollTo().performTextReplacement("2025-01-18 11:00")
+        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithText("End must be later than start.").assertExists()
+        onNodeWithTag("entry-end").performScrollTo().performTextReplacement("2025-01-18 12:25")
+        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithText("18 Jan 2025").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Edited focus").performScrollTo().assertIsDisplayed()
+        assertEquals("2025-01-18", timer.journal.value.entries.single().startedDay)
     }
 
     private fun TouchInjectionScope.minuteTip(minute: Int): Offset {
