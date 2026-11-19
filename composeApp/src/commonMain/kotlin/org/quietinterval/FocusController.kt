@@ -205,6 +205,19 @@ class FocusController(
         return save(current.copy(entries = current.entries.map { if (it.id == id) updated else it }))
     }
 
+    @OptIn(ExperimentalUuidApi::class)
+    fun addFocusEntry(window: TimeSpan, intention: String, categoryId: String?, note: String): Boolean {
+        val current = data.value
+        if (current.entryTimeError(window, clock()) != null) return false
+        val entry = Entry(
+            id = Uuid.random().toString(), startedAt = window.from, startedDay = localDay(window.from, zone()).toString(),
+            endedAt = window.until, activeMillis = window.millis, overtimeMillis = 0, kind = BlockKind.Focus,
+            intention = intention.trim().take(160), categoryId = categoryId, note = note.take(20_000),
+            spans = listOf(window),
+        )
+        return save(current.copy(entries = current.entries + entry, lastFocus = current.focusSetup()))
+    }
+
     fun deleteEntry(id: String): Boolean =
         save(data.value.copy(entries = data.value.entries.filterNot { it.id == id }))
 

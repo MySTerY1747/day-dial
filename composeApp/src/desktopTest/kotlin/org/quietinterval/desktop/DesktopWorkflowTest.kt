@@ -180,6 +180,26 @@ class DesktopWorkflowTest {
         assertEquals("2025-01-18", timer.journal.value.entries.single().startedDay)
     }
 
+    @Test fun journalPlusRecordsAFocusSession() = runDesktopComposeUiTest(width = 320, height = 780) {
+        val zone = TimeZone.currentSystemDefault()
+        val epoch = LocalDate(2025, 1, 19).atStartOfDayIn(zone).toEpochMilliseconds() + 12 * 60 * MINUTE_MS
+        val timer = FocusController(object : SnapshotStore {
+            override fun read(): String? = null
+            override fun write(snapshot: String) = Unit
+        }, clock = { epoch }, zone = { zone })
+        setContent {
+            CompositionLocalProvider(LocalInlineEditors provides true) { QuietIntervalApp(timer) }
+        }
+        onNodeWithTag("journal").performClick()
+        onNodeWithContentDescription("Add focus session").performClick()
+        onNodeWithTag("entry-start").performTextReplacement("2025-01-18 09:15")
+        onNodeWithTag("entry-end").performTextReplacement("2025-01-18 10:00")
+        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithText("18 Jan 2025").performScrollTo().assertIsDisplayed()
+        onNodeWithText("09:15 – 10:00").performScrollTo().assertIsDisplayed()
+        assertEquals(45 * MINUTE_MS, timer.journal.value.entries.single().activeMillis)
+    }
+
     private fun TouchInjectionScope.minuteTip(minute: Int): Offset {
         val angle = (minute / 60.0 - .25) * 2 * PI
         return center + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * (width * .345f)

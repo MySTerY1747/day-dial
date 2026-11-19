@@ -26,6 +26,7 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
     var period by remember { mutableStateOf(Period.Day) }
     var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
     var category by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf<TimeSpan?>(null) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var deleting by remember { mutableStateOf<Entry?>(null) }
     val anchor = selectedDay ?: today
@@ -43,8 +44,20 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
     }
     val agenda = period == Period.Day && journal.preferences.journalDayLayout == JournalDayLayout.Agenda
 
-    Heading("Journal", compact = !wide)
-    if (!(LocalInlineEditors.current && (editing != null || deleting != null))) {
+    val editorOpen = adding != null || editing != null || deleting != null
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Heading("Journal", compact = !wide) }
+        FilledTonalIconButton(
+            onClick = {
+                val day = anchor.daySpan(zone)
+                val end = if (anchor == today) (second / MINUTE_MS) * MINUTE_MS else minOf(day.from + 10 * 60 * MINUTE_MS, day.until)
+                adding = TimeSpan(maxOf(day.from, end - journal.preferences.focusMinutes * MINUTE_MS), end)
+            },
+            enabled = !editorOpen,
+            modifier = Modifier.semantics { contentDescription = "Add focus session" },
+        ) { Text("+", color = Accent, fontSize = 25.sp) }
+    }
+    if (!(LocalInlineEditors.current && editorOpen)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Period.entries.forEach { option -> TagButton(option.title, period == option, { period = option }) }
             if (journal.categories.isNotEmpty()) CategoryPicker(journal.categories, category, { category = it }, "All focus categories")
@@ -154,8 +167,20 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
         }
     }
 
+    adding?.let { initial ->
+        JournalEntryEditor(initial, journal, now, zone, close = { adding = null }) { name, id, note, window ->
+            controller.addFocusEntry(window, name, id, note).also { saved ->
+                if (saved) {
+                    adding = null
+                    period = Period.Day
+                    selectedDay = localDay(window.from, zone).takeUnless { it == today }
+                    if (category != id) category = null
+                }
+            }
+        }
+    }
     editing?.let { entry ->
-        JournalEntryEditor(entry, journal, now, zone, { editing = null }, {
+        JournalEntryEditor(entry.window, journal, now, zone, entry, { editing = null }, {
             editing = null
             deleting = entry
         }) { name, id, note, window ->

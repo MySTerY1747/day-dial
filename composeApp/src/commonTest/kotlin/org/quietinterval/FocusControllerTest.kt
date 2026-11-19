@@ -115,6 +115,28 @@ class FocusControllerTest {
         assertEquals(23 * minute, timer.journal.value.entries.first().activeMillis)
     }
 
+    @Test fun manualFocusAffectsHistoryButDoesNotAdvanceTheTimerCycle() {
+        val f = Fixture()
+        val timer = f.launch()
+        val minute = MINUTE_MS
+        val window = TimeSpan(f.now - 60 * minute, f.now - 20 * minute)
+        assertTrue(timer.addFocusEntry(window, "  Review  ", null, "By hand"))
+        assertFalse(timer.addFocusEntry(window, "Duplicate", null, ""))
+        assertFalse(timer.addFocusEntry(TimeSpan(f.now, f.now + minute), "Future", null, ""))
+        val journal = f.launch().journal.value
+        assertEquals(0, journal.completedFocusBlocks)
+        assertNull(journal.active)
+        assertEquals("", journal.focusSetup().intention)
+        val entry = journal.entries.single()
+        assertEquals("Review", entry.intention)
+        assertEquals("By hand", entry.note)
+        assertEquals(40 * minute, entry.activeMillis)
+        assertEquals(listOf(window), entry.spans)
+        assertTrue(timer.start(BlockKind.ShortBreak))
+        f.step(10 * minute)
+        assertFalse(timer.addFocusEntry(TimeSpan(f.now - 5 * minute, f.now), "Overlap", null, ""))
+    }
+
     @Test fun earlyFinishPersistsNotesAndIsIdempotentAfterWriteFailure() {
         val f = Fixture()
         val timer = f.launch()
