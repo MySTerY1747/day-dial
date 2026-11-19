@@ -39,6 +39,7 @@ data class Preferences(
     val sound: Boolean = true,
     val globalShortcuts: Boolean = true,
     val clockStyle: ClockStyle = ClockStyle.Analog,
+    val showSecondHand: Boolean = false,
     val showOverview: Boolean = true,
     val phaseAnimations: Boolean = true,
     val timelineDirection: TimelineDirection = TimelineDirection.Horizontal,

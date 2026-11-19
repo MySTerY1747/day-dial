@@ -176,7 +176,7 @@ internal fun TimerPage(
                                 if (analog) {
                                     key(selected) {
                                         AnalogDial(
-                                            face, accent, tint,
+                                            face, accent, tint, journal.preferences.showSecondHand,
                                             onDurationChange = if (active == null) {
                                                 { controller.setStartingDuration(selected, it) }
                                             } else null,

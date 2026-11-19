@@ -85,6 +85,9 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
                 }
             }
             HorizontalDivider(color = Line)
+            PreferenceToggle("Show second hand", "Show a second hand on the analog clock.", current.showSecondHand) {
+                controller.savePreferences(current.copy(showSecondHand = it))
+            }
             PreferenceToggle("Today overview", "Show focus, breaks and recent activity beside the timer.", current.showOverview) {
                 controller.savePreferences(current.copy(showOverview = it))
             }

@@ -40,6 +40,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -124,9 +125,12 @@ class DesktopWorkflowTest {
                 assertTrue(timer.savePreferences(Preferences(focusMinutes = 1, sound = false)))
                 runComposeUiTest {
                     setContent { QuietIntervalApp(timer) }
+                    assertFalse(timer.journal.value.preferences.showSecondHand)
                     onNodeWithTag("analog-dial", useUnmergedTree = true).assertIsDisplayed()
                     onNodeWithTag("today-overview").assertExists()
                     onNodeWithTag("settings").performClick()
+                    onNodeWithContentDescription("Show second hand").performScrollTo().performClick()
+                    assertTrue(timer.journal.value.preferences.showSecondHand)
                     onNodeWithTag("clock-digital").performScrollTo().performClick()
                     onNodeWithContentDescription("Today overview").performScrollTo().performClick()
                     onNodeWithTag("timer").performClick()
@@ -155,6 +159,7 @@ class DesktopWorkflowTest {
             }
             FileJournal(directory).use { reopened ->
                 val restored = FocusController(reopened, clock = { epoch }, zone = { TimeZone.UTC })
+                assertTrue(restored.journal.value.preferences.showSecondHand)
                 runComposeUiTest {
                     setContent { QuietIntervalApp(restored) }
                     onNodeWithTag("journal").performClick()

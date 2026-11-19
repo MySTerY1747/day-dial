@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
-internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, onDurationChange: ((Int) -> Unit)?) {
+internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondHand: Boolean, onDurationChange: ((Int) -> Unit)?) {
     val faceColor = SurfaceColor
     val ink = Ink
     val quietInk = Muted
@@ -93,11 +93,13 @@ internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, onDurationC
                 }
                 val hour = seconds / 43_200
                 val minute = seconds / 3_600
-                val second = seconds / 60
                 val minuteTip = point(minute, MINUTE_HAND_LENGTH)
                 drawLine(ink.copy(alpha = .88f), center, point(hour, .39f), 5.dp.toPx(), StrokeCap.Round)
                 drawLine(if (editable) accent else ink, center, minuteTip, 3.4.dp.toPx(), StrokeCap.Round)
-                drawLine(accent, point(second + .5, .13f), point(second, .77f), 1.4.dp.toPx(), StrokeCap.Round)
+                if (showSecondHand) {
+                    val second = seconds / 60
+                    drawLine(accent, point(second + .5, .13f), point(second, .77f), 1.4.dp.toPx(), StrokeCap.Round)
+                }
                 if (editable) {
                     drawCircle(accent, 6.dp.toPx(), minuteTip)
                     drawCircle(faceColor, 2.dp.toPx(), minuteTip)
