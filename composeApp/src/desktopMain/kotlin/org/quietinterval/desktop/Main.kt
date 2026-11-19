@@ -52,6 +52,14 @@ private object IntervalIcon : Painter() {
     }
 }
 
+internal fun menuBarDuration(milliseconds: Long, roundUp: Boolean = false): String {
+    val minutes = milliseconds / MINUTE_MS + if (roundUp && milliseconds % MINUTE_MS > 0) 1 else 0
+    return if (minutes < 60) "${minutes}m" else "${minutes / 60}h ${(minutes % 60).toString().padStart(2, '0')}m"
+}
+
+internal fun TimerFace.menuBarTime(): String =
+    (if (overtime) "+" else "") + menuBarDuration(millis, roundUp = !overtime)
+
 fun main() {
     val osName = System.getProperty("os.name")
     val mac = osName.startsWith("Mac") && MacStatus.available
@@ -121,10 +129,15 @@ fun main() {
             if (mac) {
                 val focusedToday = if (ready && active == null) {
                     val today = remember(now / MINUTE_MS) { localDay(now) }
-                    remember(journal.entries, today) { focusTime(journal.report(today, Period.Day).focusMillis) }
+                    remember(journal.entries, today) { menuBarDuration(journal.report(today, Period.Day).focusMillis) }
                 } else null
-                val status = face?.time ?: focusedToday?.let { "$it today" }.orEmpty()
-                val summary = focusedToday?.let { "$it focused today" } ?: title
+                val status = face?.menuBarTime() ?: focusedToday.orEmpty()
+                val summary = when {
+                    focusedToday != null -> "$focusedToday focused today"
+                    active != null && face != null -> "${active.kind.title} · $status" +
+                        if (face.label != active.kind.title) " · ${face.label}" else ""
+                    else -> APP_NAME
+                }
                 DisposableEffect(Unit) {
                     MacStatus.install(DesktopAction { code -> EventQueue.invokeLater { nativeAction(code) } })
                     onDispose { MacStatus.configureShortcuts(false) }
