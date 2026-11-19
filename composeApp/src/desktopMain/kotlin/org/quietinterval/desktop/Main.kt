@@ -1,6 +1,14 @@
 package org.quietinterval.desktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -15,6 +23,7 @@ import java.awt.Toolkit
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import javax.swing.JOptionPane
+import javax.swing.JRootPane
 
 internal fun interface DesktopAction {
     fun invoke(action: Int)
@@ -60,9 +69,16 @@ internal fun menuBarDuration(milliseconds: Long, roundUp: Boolean = false): Stri
 internal fun TimerFace.menuBarTime(): String =
     (if (overtime) "+" else "") + menuBarDuration(millis, roundUp = !overtime)
 
+internal fun JRootPane.configureMacTitleBar() {
+    putClientProperty("apple.awt.fullWindowContent", true)
+    putClientProperty("apple.awt.transparentTitleBar", true)
+    putClientProperty("apple.awt.windowTitleVisible", false)
+}
+
 fun main() {
     val osName = System.getProperty("os.name")
-    val mac = osName.startsWith("Mac") && MacStatus.available
+    val onMac = osName.startsWith("Mac")
+    val mac = onMac && MacStatus.available
     val traySupported = !mac && SystemTray.isSupported()
     val store = try {
         FileJournal(journalDirectory(osName))
@@ -177,6 +193,12 @@ fun main() {
                     } else false
                 },
             ) {
+                if (onMac) {
+                    DisposableEffect(window) {
+                        window.rootPane.configureMacTitleBar()
+                        onDispose {}
+                    }
+                }
                 LaunchedEffect(bringToFront) {
                     if (bringToFront > 0) {
                         if (mac) MacStatus.activate()
@@ -184,10 +206,17 @@ fun main() {
                         window.requestFocus()
                     }
                 }
-                QuietIntervalApp(
-                    controller, timerRequest = bringToFront, keyboard = keyboard,
-                    prefersReducedMotion = { mac && MacStatus.reduceMotion() },
-                )
+                Column(Modifier.fillMaxSize()) {
+                    if (onMac) {
+                        WindowDraggableArea(Modifier.fillMaxWidth().height(30.dp)) {
+                            IntervalTheme { Box(Modifier.fillMaxSize().background(SurfaceColor)) }
+                        }
+                    }
+                    QuietIntervalApp(
+                        controller, modifier = Modifier.weight(1f), timerRequest = bringToFront, keyboard = keyboard,
+                        prefersReducedMotion = { mac && MacStatus.reduceMotion() },
+                    )
+                }
             }
         }
     }
