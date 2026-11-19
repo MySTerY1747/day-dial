@@ -36,6 +36,7 @@ internal object MacStatus {
     external fun configureShortcuts(enabled: Boolean)
     external fun activate()
     external fun reduceMotion(): Boolean
+    external fun prepareAlerts()
     external fun alert(title: String, body: String, sound: Boolean)
 }
 
@@ -69,6 +70,10 @@ fun main() {
             val tray = rememberTrayState()
             val alerts = remember {
                 object : Alerts {
+                    override fun schedule(deadline: Deadline?) {
+                        if (mac && deadline != null) MacStatus.prepareAlerts()
+                    }
+
                     override fun present(deadline: Deadline) {
                         val title = if (deadline.kind == BlockKind.Focus) "Focus target reached" else "Break target reached"
                         val description = "Keep going in overtime, or finish when you’re ready."

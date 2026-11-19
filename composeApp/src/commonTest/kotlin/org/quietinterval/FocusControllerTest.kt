@@ -71,6 +71,17 @@ class FocusControllerTest {
         assertEquals(1, f.notices.sent.size)
     }
 
+    @Test fun naturalBreakExpiryStillPostsAnAlertWhenItsSoundIsMuted() {
+        val f = Fixture()
+        val timer = f.launch()
+        assertTrue(timer.savePreferences(Preferences(sound = false)))
+        assertTrue(timer.start(BlockKind.ShortBreak, 1))
+        f.step(MINUTE_MS)
+        repeat(2) { timer.refresh() }
+        assertFalse(f.notices.sent.single().sound)
+        assertEquals(BlockKind.ShortBreak, f.notices.sent.single().kind)
+    }
+
     @Test fun earlyFinishPersistsNotesAndIsIdempotentAfterWriteFailure() {
         val f = Fixture()
         val timer = f.launch()

@@ -80,9 +80,7 @@ static int registerShortcuts(BOOL enabled) {
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions))complete {
-    UNNotificationPresentationOptions options = UNNotificationPresentationOptionBanner;
-    if (notification.request.content.sound) options |= UNNotificationPresentationOptionSound;
-    complete(options);
+    complete(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList);
 }
 @end
 
@@ -170,25 +168,34 @@ JNIEXPORT jboolean JNICALL Java_org_quietinterval_desktop_MacStatus_reduceMotion
     return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_prepareAlerts(JNIEnv *env, jobject self) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!NSBundle.mainBundle.bundleIdentifier) return;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:UNAuthorizationOptionAlert
+                                                                             completionHandler:^(BOOL granted, NSError *error) {}];
+        });
+    });
+}
+
 JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_alert(
     JNIEnv *env, jobject self, jstring title, jstring body, jboolean sound
 ) {
     NSString *heading = copyString(env, title);
     NSString *description = copyString(env, body);
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (!NSBundle.mainBundle.bundleIdentifier) {
-            if (sound) NSBeep();
-            return;
-        }
+        // The app's chime is independent of Notification Center authorization.
+        if (sound && ![[NSSound soundNamed:@"Glass"] play]) NSBeep();
+        if (!NSBundle.mainBundle.bundleIdentifier) return;
         UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
         center.delegate = delegate;
-        [center requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound)
+        [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert
                               completionHandler:^(BOOL granted, NSError *error) {
             if (!granted) return;
             UNMutableNotificationContent *content = [UNMutableNotificationContent new];
             content.title = heading;
             content.body = description;
-            if (sound) content.sound = UNNotificationSound.defaultSound;
             UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:NSUUID.UUID.UUIDString
                                                                                     content:content trigger:nil];
             [center addNotificationRequest:request withCompletionHandler:nil];
