@@ -66,8 +66,11 @@ internal fun menuBarDuration(milliseconds: Long, roundUp: Boolean = false): Stri
     return if (minutes < 60) "${minutes}m" else "${minutes / 60}h ${(minutes % 60).toString().padStart(2, '0')}m"
 }
 
-internal fun TimerFace.menuBarTime(): String =
-    (if (overtime) "+" else "") + menuBarDuration(millis, roundUp = !overtime)
+internal fun TimerFace.menuBarTime(isRunning: Boolean): String = when {
+    overtime -> "+${menuBarDuration(millis)}"
+    isRunning -> time
+    else -> menuBarDuration(millis, roundUp = true)
+}
 
 internal fun JRootPane.configureMacTitleBar() {
     putClientProperty("apple.awt.fullWindowContent", true)
@@ -147,7 +150,7 @@ fun main() {
                     val today = remember(now / MINUTE_MS) { localDay(now) }
                     remember(journal.entries, today) { menuBarDuration(journal.report(today, Period.Day).focusMillis) }
                 } else null
-                val status = face?.menuBarTime() ?: focusedToday.orEmpty()
+                val status = face?.menuBarTime(isRunning = active.runningSince != null) ?: focusedToday.orEmpty()
                 val summary = when {
                     focusedToday != null -> "$focusedToday focused today"
                     active != null && face != null -> "${active.kind.title} · $status" +
