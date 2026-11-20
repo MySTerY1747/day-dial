@@ -193,6 +193,7 @@ class DesktopWorkflowTest {
             CompositionLocalProvider(LocalInlineEditors provides true) { QuietIntervalApp(timer) }
         }
         onNodeWithTag("journal").performClick()
+        onNodeWithText("Add").assertIsDisplayed()
         onNodeWithContentDescription("Add focus session").performClick()
         onNodeWithTag("entry-start").performTextReplacement("2025-01-18 09:15")
         onNodeWithTag("entry-end").performTextReplacement("2025-01-18 10:00")

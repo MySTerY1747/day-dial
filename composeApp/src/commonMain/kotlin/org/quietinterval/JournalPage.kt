@@ -1,13 +1,17 @@
 package org.quietinterval
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,21 +49,15 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
     val agenda = period == Period.Day && journal.preferences.journalDayLayout == JournalDayLayout.Agenda
 
     val editorOpen = adding != null || editing != null || deleting != null
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Heading("Journal", compact = !wide) }
-        FilledTonalIconButton(
-            onClick = {
-                val day = anchor.daySpan(zone)
-                val end = if (anchor == today) (second / MINUTE_MS) * MINUTE_MS else minOf(day.from + 10 * 60 * MINUTE_MS, day.until)
-                adding = TimeSpan(maxOf(day.from, end - journal.preferences.focusMinutes * MINUTE_MS), end)
-            },
-            enabled = !editorOpen,
-            modifier = Modifier.semantics { contentDescription = "Add focus session" },
-        ) { Text("+", color = Accent, fontSize = 25.sp) }
-    }
+    Heading("Journal", compact = !wide)
     if (!(LocalInlineEditors.current && editorOpen)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Period.entries.forEach { option -> TagButton(option.title, period == option, { period = option }) }
+            AddSessionButton(enabled = !editorOpen, modifier = Modifier.align(Alignment.CenterVertically)) {
+                val day = anchor.daySpan(zone)
+                val end = if (anchor == today) (second / MINUTE_MS) * MINUTE_MS else minOf(day.from + 10 * 60 * MINUTE_MS, day.until)
+                adding = TimeSpan(maxOf(day.from, end - journal.preferences.focusMinutes * MINUTE_MS), end)
+            }
             if (journal.categories.isNotEmpty()) CategoryPicker(journal.categories, category, { category = it }, "All focus categories")
         }
         Panel(Modifier.fillMaxWidth().testTag("journal-summary")) {
@@ -200,6 +198,28 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
             "This entry will be removed from the journal and totals.", "Delete",
             { deleting = null }, { if (controller.deleteEntry(entry.id)) deleting = null },
         )
+    }
+}
+
+@Composable
+private fun AddSessionButton(enabled: Boolean, modifier: Modifier = Modifier, add: () -> Unit) {
+    val ink = if (enabled) Accent else Muted
+    TextButton(
+        onClick = add, enabled = enabled, contentPadding = PaddingValues(horizontal = 8.dp),
+        modifier = modifier.semantics { contentDescription = "Add focus session" },
+    ) {
+        Box(Modifier.size(22.dp).clip(CircleShape).background(AccentTint), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(12.dp)) {
+                val radius = 4.dp.toPx()
+                val stroke = 1.8.dp.toPx()
+                val horizontal = Offset(radius, 0f)
+                val vertical = Offset(0f, radius)
+                drawLine(ink, center - horizontal, center + horizontal, stroke, StrokeCap.Round)
+                drawLine(ink, center - vertical, center + vertical, stroke, StrokeCap.Round)
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        Text("Add")
     }
 }
 
