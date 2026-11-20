@@ -58,6 +58,7 @@ internal fun TodayOverview(
             PhaseTotal("Focus", todayReport.focusMillis, Accent, AccentTint, Modifier.weight(1f))
             PhaseTotal("Breaks", todayReport.breakMillis, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
         }
+        TodayFocusGoal(journal, today, second, zone)
         Text(
             if (range.hours == 1) "Last hour" else "Last ${range.hours} hours",
             color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,

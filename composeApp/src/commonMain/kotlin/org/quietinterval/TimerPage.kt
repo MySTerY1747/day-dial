@@ -365,7 +365,7 @@ private fun EditDuration(minutes: Int, isActive: Boolean, close: () -> Unit, sav
     val value = text.toIntOrNull()?.takeIf { it in 1..MAX_MINUTES }
     Panel(Modifier.widthIn(max = 390.dp).fillMaxWidth()) {
         PanelTitle(if (isActive) "Set exact target" else "Set starting duration")
-        MinuteField("Minutes", text, { text = it }, Modifier.fillMaxWidth().testTag("duration-input"))
+        DurationField("Minutes", text, { text = it }, Modifier.fillMaxWidth().testTag("duration-input"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Primary("Apply", { value?.let(save) }, enabled = value != null)
             TextButton(onClick = close) { Text("Cancel") }
@@ -374,11 +374,13 @@ private fun EditDuration(minutes: Int, isActive: Boolean, close: () -> Unit, sav
 }
 
 @Composable
-internal fun MinuteField(label: String, text: String, update: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun DurationField(
+    label: String, text: String, update: (String) -> Unit, modifier: Modifier = Modifier, allowed: IntRange = 1..MAX_MINUTES,
+) {
     OutlinedTextField(
         value = text, onValueChange = { update(it.filter { char -> char in '0'..'9' }.take(3)) },
         label = { Text(label) }, singleLine = true, modifier = modifier, shape = ControlShape,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        isError = text.isNotEmpty() && (text.toIntOrNull() ?: 0) !in 1..MAX_MINUTES,
+        isError = text.isNotEmpty() && text.toIntOrNull()?.let { it in allowed } != true,
     )
 }

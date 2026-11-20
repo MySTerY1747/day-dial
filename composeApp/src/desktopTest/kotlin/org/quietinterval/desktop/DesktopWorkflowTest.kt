@@ -26,9 +26,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.atStartOfDayIn
 import org.quietinterval.BlockKind
 import org.quietinterval.FocusController
+import org.quietinterval.FocusGoal
 import org.quietinterval.IntervalTheme
 import org.quietinterval.JournalDayLayout
 import org.quietinterval.LocalInlineEditors
@@ -201,6 +203,50 @@ class DesktopWorkflowTest {
         onNodeWithText("18 Jan 2025").performScrollTo().assertIsDisplayed()
         onNodeWithText("09:15 – 10:00").performScrollTo().assertIsDisplayed()
         assertEquals(45 * MINUTE_MS, timer.journal.value.entries.single().activeMillis)
+    }
+
+    @Test fun customFocusGoalUpdatesTheStreakDuringASession() = runDesktopComposeUiTest(width = 320, height = 780) {
+        val zone = TimeZone.currentSystemDefault()
+        val monday = LocalDate(2025, 1, 13).atStartOfDayIn(zone).toEpochMilliseconds()
+        val friday = LocalDate(2025, 1, 10).atStartOfDayIn(zone).toEpochMilliseconds()
+        var epoch = monday + 12 * 60 * MINUTE_MS
+        val timer = FocusController(object : SnapshotStore {
+            override fun read(): String? = null
+            override fun write(snapshot: String) = Unit
+        }, clock = { epoch }, zone = { zone })
+        timer.addFocusEntry(TimeSpan(friday, friday + 90 * MINUTE_MS), "Friday", null, "")
+        timer.addFocusEntry(TimeSpan(monday, monday + 65 * MINUTE_MS), "Monday", null, "")
+        setContent { QuietIntervalApp(timer) }
+
+        onNodeWithTag("focus-goal-progress").assertDoesNotExist()
+        onNodeWithTag("settings").performClick()
+        onNodeWithTag("goal-hours").performScrollTo().performTextReplacement("1")
+        onNodeWithTag("goal-minutes").performScrollTo().performTextReplacement("15")
+        onNodeWithText("Weekdays").performScrollTo().performClick()
+        onNodeWithText("Custom").performScrollTo().performClick()
+        for (name in listOf("Tuesday", "Wednesday", "Thursday")) {
+            onNodeWithContentDescription(name).performScrollTo().performClick()
+        }
+        onNodeWithText("Save goal").performScrollTo().performClick()
+        assertEquals(FocusGoal(75, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)), timer.journal.value.preferences.focusGoal)
+
+        onNodeWithTag("timer").performClick()
+        onNodeWithText("1-day streak").performScrollTo().assertIsDisplayed()
+        onNodeWithText("1h 5m of 1h 15m").assertExists()
+        onNodeWithTag("start").performScrollTo().performClick()
+        runOnIdle {
+            epoch += 15 * MINUTE_MS
+            timer.refresh()
+        }
+        onNodeWithText("2-day streak").performScrollTo().assertIsDisplayed()
+        onNodeWithText("1h 20m of 1h 15m").assertExists()
+        onNodeWithTag("journal").performClick()
+        onNodeWithText("2-day streak").performScrollTo().assertIsDisplayed()
+
+        onNodeWithTag("settings").performClick()
+        onNodeWithText("Turn off goal").performScrollTo().performClick()
+        onNodeWithTag("timer").performClick()
+        onNodeWithTag("focus-goal-progress").assertDoesNotExist()
     }
 
     @Test fun homeTimelineMovesAndResizesCompletedPhases() = runDesktopComposeUiTest(width = 1200, height = 810) {

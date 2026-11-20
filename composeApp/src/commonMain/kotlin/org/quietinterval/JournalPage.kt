@@ -102,6 +102,7 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
                     "Same weekday last week", "${weekday.shortLabel()} · ${focusTime(lastWeekFocus)} focus",
                     durationDelta(report.focusMillis, lastWeekFocus) ?: "No change",
                 )
+                if (first == today) TodayFocusGoal(journal, today, second, zone)
             }
             if (report.entries.values.any { rows -> rows.any { it.inProgress } }) {
                 Text("Includes the current phase.", color = Muted, fontSize = 12.sp)

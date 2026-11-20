@@ -49,6 +49,7 @@ data class Preferences(
     val homeTimeline: TimelineRange = TimelineRange.FourHours,
     val journalTimeline: TimelineRange = TimelineRange.FullDay,
     val journalDayLayout: JournalDayLayout = JournalDayLayout.Timeline,
+    val focusGoal: FocusGoal? = null,
 ) {
     fun duration(kind: BlockKind): Int = when (kind) {
         BlockKind.Focus -> focusMinutes

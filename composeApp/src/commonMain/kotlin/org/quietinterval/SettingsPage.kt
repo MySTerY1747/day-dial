@@ -31,9 +31,9 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
         Panel(Modifier.fillMaxWidth()) {
             PanelTitle("Timer defaults", "Duration in minutes")
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                MinuteField("Focus", focus, { focus = it }, Modifier.weight(1f))
-                MinuteField("Short break", short, { short = it }, Modifier.weight(1f))
-                MinuteField("Long break", long, { long = it }, Modifier.weight(1f))
+                DurationField("Focus", focus, { focus = it }, Modifier.weight(1f))
+                DurationField("Short break", short, { short = it }, Modifier.weight(1f))
+                DurationField("Long break", long, { long = it }, Modifier.weight(1f))
             }
             HorizontalDivider(color = Line)
             PreferenceToggle("Alert sound", "Play a sound when the timer reaches zero on its own.", sound) { sound = it }
@@ -72,6 +72,7 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
             timerSettings()
             categories()
         }
+        FocusGoalSettings(current.focusGoal) { controller.savePreferences(current.copy(focusGoal = it)) }
         Panel(Modifier.fillMaxWidth().testTag("appearance-settings")) {
             PanelTitle("Appearance")
             Text("Clock face", color = Ink, fontSize = 15.sp)

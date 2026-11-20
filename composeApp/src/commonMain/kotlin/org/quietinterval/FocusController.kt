@@ -239,6 +239,7 @@ class FocusController(
 
     fun savePreferences(preferences: Preferences): Boolean {
         if (BlockKind.entries.any { preferences.duration(it) !in 1..MAX_MINUTES }) return false
+        if (preferences.focusGoal?.isValid == false) return false
         return save(data.value.copy(preferences = preferences))
     }
 
