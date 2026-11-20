@@ -10,7 +10,8 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation k
 2. Use **−5 / +5** during focus or a break, even while paused. At 12 minutes of overtime, **+5** gives you five fresh minutes from now. A manual adjustment past zero is silent.
 3. **Finish focus** records the block and starts a break. **Finish break** starts another focus block. Both phases can run into overtime while you decide when to finish. **Cancel** stops the cycle.
 4. Open **Journal** for a daily timeline or agenda, weekday bars, and a monthly calendar. Select a day to open its activity. Day shows a comparison with the same weekday last week. Week shows the average focus time across the previous four full weeks.
-5. In **Journal**, choose **Edit** to change recorded start and end times. Use **+** to log a past focus session. In the Home timeline, drag a completed interval to move it or drag an edge to resize it. Drag adjustments use one-minute increments and past times must be free of overlapping entries.
+5. In **Journal**, choose **Edit** to change recorded start and end times. Use **Add** next to the Journal views to log a past focus session. In the Home timeline, drag a completed interval to move it or drag an edge to resize it. With a mouse, the cursor shows which action will happen. Drag adjustments use one-minute increments and past times must be free of overlapping entries.
+6. Under **Settings → Focus goal**, set hours and minutes and choose **Every day**, **Weekdays**, or **Custom** days. Home and today's Journal show progress and the current streak. The current goal is applied to your saved history. Days outside the schedule are skipped, and an unfinished goal for today can be met until local midnight.
 
 Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is the default and includes an exact readout beneath the hands. Enable **Show second hand** to add the second hand. Turn off **Today overview** for the timer-only layout. **Phase animations** controls the brief visual cue when a phase begins.
 
@@ -70,7 +71,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 Shared tests cover phase handoffs, live adjustments, pause and recovery, alert delivery, notes, storage failure, overlap validation, older journals and reporting across midnight and daylight-saving changes. Desktop UI tests cover the idle minute-hand gesture, Home timeline dragging, Journal layouts, manual entries, rescheduling and a saved focus and break cycle. GitHub Actions is configured to build and package on the three desktop hosts and to build Android, iOS simulator and browser targets.
 
-For 1.4.0, all 29 desktop tests passed. The macOS disk image passed signature verification and launched with a copy of a 1.3.1 journal. The native probe checked the title bar and window controls. The macOS alert bridge was exercised with notification and sound test doubles. Chromium checks covered pointer dragging, Journal views and statistics, manual entry, and the second-hand setting. Android checks verified the upgrade and Journal workflows on a 320 dp wide emulator. Both iOS builds linked successfully. Runtime checks for iOS, Windows and Linux are pending.
+For 1.5.0, all 37 desktop tests passed. The macOS disk image passed signature verification and launched with an existing journal. A native probe verified the menu bar countdown and whole-minute display. Chromium checks covered the timeline cursors in both orientations, the Journal Add control, and focus goal persistence. Android checks verified the upgrade and goal settings at 320 dp. Both iOS builds linked successfully. Runtime checks for iOS, Windows and Linux are pending.
 
 ## License
 
