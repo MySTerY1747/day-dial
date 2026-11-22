@@ -13,10 +13,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -341,10 +343,13 @@ class DesktopWorkflowTest {
                     onNodeWithTag("subtract-time").performClick()
                     onNodeWithContentDescription("Overtime, +00:00").assertIsDisplayed()
                     runOnIdle { epoch += 7_000; timer.refresh() }
-                    onNodeWithText("Switch to break").performScrollTo().assertIsDisplayed().performClick()
+                    val switch = onNodeWithTag("switch-phase")
+                    switch.performScrollTo().assertIsDisplayed().assertTextEquals("Break")
+                        .assertContentDescriptionEquals("Switch to break").performClick()
                     assertEquals(BlockKind.ShortBreak, timer.journal.value.active?.kind)
                     runOnIdle { epoch += 20_000; timer.refresh() }
-                    onNodeWithText("Switch to focus").performScrollTo().assertIsDisplayed().performClick()
+                    switch.performScrollTo().assertIsDisplayed().assertTextEquals("Focus")
+                        .assertContentDescriptionEquals("Switch to focus").performClick()
                     assertEquals(BlockKind.Focus, timer.journal.value.active?.kind)
                     runOnIdle { epoch += 30_000; timer.refresh() }
                     onNodeWithText("Pause").performScrollTo().assertIsDisplayed().performClick()

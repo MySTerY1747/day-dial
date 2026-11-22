@@ -238,6 +238,7 @@ internal fun TimerPage(
                         )
                     } else {
                         val actionPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        val next = journal.nextPhase(active.kind)
                         Column(
                             Modifier.widthIn(max = 366.dp).fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -248,12 +249,13 @@ internal fun TimerPage(
                             ) {
                                 Button(
                                     onClick = { controller.finishPhase(active.id, startNext = true) },
-                                    modifier = Modifier.weight(1.6f).heightIn(min = 47.dp).testTag("switch-phase"),
+                                    modifier = Modifier.weight(1.6f).heightIn(min = 47.dp).testTag("switch-phase")
+                                        .semantics { contentDescription = next.switchLabel },
                                     shape = ControlShape,
                                     contentPadding = actionPadding,
                                 ) {
                                     Text(
-                                        journal.nextPhase(kind).switchLabel,
+                                        if (next == BlockKind.ShortBreak) "Break" else next.title,
                                         fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                                     )
                                 }
