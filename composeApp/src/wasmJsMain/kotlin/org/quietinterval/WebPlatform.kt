@@ -9,6 +9,7 @@ import androidx.compose.ui.window.ComposeViewport
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
+import kotlin.io.encoding.Base64
 
 private const val JOURNAL_KEY = "quiet-interval.journal"
 
@@ -24,8 +25,10 @@ private object BrowserAlerts : Alerts {
         notice.textContent = message
         notice.hidden = false
         window.setTimeout({ notice.hidden = true; null }, 8_000)
-        if (deadline.sound) playChime()
+        deadline.chime?.let(::preview)
     }
+
+    override fun preview(chime: Chime) = playChime(Base64.encode(chime.wave()))
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -68,18 +71,25 @@ fun main() {
 }""")
 private external fun acquireJournalLock(respond: (Int) -> Unit)
 
-@JsFun("""() => {
+@JsFun("""(wave) => {
     const context = globalThis.quietIntervalAudio;
-    if (!context || context.state !== 'running') return;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.value = 554.37;
-    gain.gain.setValueAtTime(0.12, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.38);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + 0.4);
+    if (!context) return;
+    const ticket = (globalThis.quietIntervalChimeTicket ?? 0) + 1;
+    globalThis.quietIntervalChimeTicket = ticket;
+    context.resume()
+        .then(() => context.decodeAudioData(Uint8Array.from(atob(wave), character => character.charCodeAt(0)).buffer))
+        .then(buffer => {
+            if (globalThis.quietIntervalChimeTicket !== ticket) return;
+            globalThis.quietIntervalChimeSource?.stop();
+            const source = context.createBufferSource();
+            source.buffer = buffer;
+            source.connect(context.destination);
+            source.onended = () => {
+                source.disconnect();
+                if (globalThis.quietIntervalChimeSource === source) globalThis.quietIntervalChimeSource = null;
+            };
+            globalThis.quietIntervalChimeSource = source;
+            source.start();
+        }).catch(() => {});
 }""")
-private external fun playChime()
+private external fun playChime(wave: String)

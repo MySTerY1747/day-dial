@@ -7,6 +7,7 @@ static JavaVM *vm;
 static jobject callback;
 static NSStatusItem *statusItem;
 static NSImage *idleIcon;
+static NSSound *playingChime;
 static int shownDialDegrees = -1;
 static BOOL shownPaused, shownOvertime;
 enum {
@@ -240,13 +241,11 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_prepareAlerts(JN
 }
 
 JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_alert(
-    JNIEnv *env, jobject self, jstring title, jstring body, jboolean sound
+    JNIEnv *env, jobject self, jstring title, jstring body
 ) {
     NSString *heading = copyString(env, title);
     NSString *description = copyString(env, body);
     dispatch_async(dispatch_get_main_queue(), ^{
-        // The app's chime is independent of Notification Center authorization.
-        if (sound && ![[NSSound soundNamed:@"Glass"] play]) NSBeep();
         if (!NSBundle.mainBundle.bundleIdentifier) return;
         UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
         center.delegate = delegate;
@@ -260,5 +259,19 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_alert(
                                                                                     content:content trigger:nil];
             [center addNotificationRequest:request withCompletionHandler:nil];
         }];
+    });
+}
+
+JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_playChime(
+    JNIEnv *env, jobject self, jbyteArray wave
+) {
+    jsize length = (*env)->GetArrayLength(env, wave);
+    NSMutableData *data = [NSMutableData dataWithLength:(NSUInteger)length];
+    (*env)->GetByteArrayRegion(env, wave, 0, length, (jbyte *)data.mutableBytes);
+    if ((*env)->ExceptionCheck(env)) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [playingChime stop];
+        playingChime = [[NSSound alloc] initWithData:data];
+        [playingChime play];
     });
 }

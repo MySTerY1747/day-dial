@@ -40,6 +40,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.atStartOfDayIn
 import org.quietinterval.BlockKind
+import org.quietinterval.Alerts
+import org.quietinterval.Chime
+import org.quietinterval.ChimeTone
 import org.quietinterval.FocusController
 import org.quietinterval.FocusGoal
 import org.quietinterval.FocusPreset
@@ -67,6 +70,37 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class DesktopWorkflowTest {
+    @Test fun chimesCanBePreviewedAndSavedSeparatelyOnAPhoneSizedScreen() = runDesktopComposeUiTest(width = 320, height = 780) {
+        val previews = mutableListOf<Chime>()
+        val timer = FocusController(object : SnapshotStore {
+            override fun read(): String? = null
+            override fun write(snapshot: String) = Unit
+        }, alerts = object : Alerts {
+            override fun preview(chime: Chime) { previews += chime }
+        })
+        setContent { QuietIntervalApp(timer) }
+        onNodeWithTag("settings").performClick()
+        onNodeWithContentDescription("Focus chime, Double").performScrollTo().performClick()
+        onNodeWithContentDescription("Focus chime volume").performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(40f)) }
+        onNodeWithContentDescription("Preview focus chime").performScrollTo().performClick()
+        onNodeWithContentDescription("Break chime, Pulse").performScrollTo().performClick()
+        onNodeWithContentDescription("Break chime volume").performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(20f)) }
+        onNodeWithContentDescription("Preview break chime").performScrollTo().performClick()
+        val focus = Chime(ChimeTone.TwoNotes, 40)
+        val rest = Chime(ChimeTone.Pulse, 20)
+        assertEquals(listOf(focus, rest), previews)
+        assertEquals(Chime(), timer.journal.value.preferences.focusChime)
+        onNodeWithText("Save chimes").performScrollTo().performClick()
+        assertEquals(focus, timer.journal.value.preferences.focusChime)
+        assertEquals(rest, timer.journal.value.preferences.breakChime)
+
+        onNodeWithContentDescription("Break chime volume").performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(0f)) }
+        onNodeWithContentDescription("Preview break chime").assertIsNotEnabled()
+    }
+
     @Test fun bestHoursFollowsTheJournalCategoryFilterAndEntryChanges() = runDesktopComposeUiTest(width = 320, height = 780) {
         val zone = TimeZone.currentSystemDefault()
         val noon = 12 * 60 * MINUTE_MS

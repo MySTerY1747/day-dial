@@ -18,8 +18,10 @@ class FocusControllerTest {
     private class Notices(override val schedulesWithSystem: Boolean = false) : Alerts {
         var pending: Deadline? = null
         val sent = mutableListOf<Deadline>()
+        val previews = mutableListOf<Chime>()
         override fun schedule(deadline: Deadline?) { pending = deadline }
         override fun present(deadline: Deadline) { sent += deadline }
+        override fun preview(chime: Chime) { previews += chime }
     }
 
     private class Fixture(native: Boolean = false, initialTime: String = "2025-01-19T12:00:00Z") {
@@ -124,8 +126,60 @@ class FocusControllerTest {
         assertTrue(timer.start(BlockKind.ShortBreak, 1))
         f.step(MINUTE_MS)
         repeat(2) { timer.refresh() }
-        assertFalse(f.notices.sent.single().sound)
+        assertNull(f.notices.sent.single().chime)
         assertEquals(BlockKind.ShortBreak, f.notices.sent.single().kind)
+    }
+
+    @Test fun chimeChangesUpdateThePendingDeadlineAndUseTheRightPhase() {
+        val f = Fixture(native = true)
+        val timer = f.launch()
+        assertTrue(timer.start(BlockKind.Focus, 1))
+        val original = assertNotNull(f.notices.pending)
+        val focus = Chime(ChimeTone.TwoNotes, 40)
+        val rest = Chime(ChimeTone.Pulse, 20)
+        assertTrue(timer.savePreferences(timer.journal.value.preferences.copy(focusChime = focus, breakChime = rest)))
+        val updated = assertNotNull(f.notices.pending)
+        assertEquals(original.copy(chime = focus), updated)
+        f.step(MINUTE_MS)
+        repeat(2) { timer.systemDeadline(updated.blockId, updated.atMillis) }
+        assertEquals(listOf(updated), f.notices.sent)
+        timer.finishPhase(updated.blockId)
+
+        val restored = f.launch()
+        assertEquals(focus, restored.journal.value.preferences.focusChime)
+        assertEquals(rest, restored.journal.value.preferences.breakChime)
+        for (kind in listOf(BlockKind.ShortBreak, BlockKind.LongBreak)) {
+            assertTrue(restored.start(kind, 1))
+            val deadline = assertNotNull(f.notices.pending)
+            assertEquals(rest, deadline.chime)
+            f.step(MINUTE_MS)
+            restored.systemDeadline(deadline.blockId, deadline.atMillis)
+            assertEquals(deadline, f.notices.sent.last())
+            restored.finishPhase(deadline.blockId)
+        }
+        assertEquals(3, f.notices.sent.size)
+    }
+
+    @Test fun previewDoesNotChangeTheTimerAndStoredMuteStillApplies() {
+        val f = Fixture()
+        f.storage.snapshot = """{"schemaVersion":2,"preferences":{"sound":false}}"""
+        val timer = f.launch()
+        val pulse = Chime(ChimeTone.Pulse, 30)
+        val before = f.storage.snapshot
+        timer.previewChime(pulse)
+        timer.previewChime(pulse.copy(volume = 0))
+        assertEquals(listOf(pulse), f.notices.previews)
+        assertEquals(before, f.storage.snapshot)
+        assertNull(f.notices.pending)
+        assertTrue(timer.start(BlockKind.Focus, 1))
+        assertNull(assertNotNull(f.notices.pending).chime)
+        val settings = timer.journal.value.preferences
+        assertFalse(timer.savePreferences(settings.copy(focusChime = pulse.copy(volume = 101))))
+        assertEquals(settings, timer.journal.value.preferences)
+        assertTrue(timer.savePreferences(settings.copy(sound = true, focusChime = pulse.copy(volume = 0))))
+        f.step(MINUTE_MS)
+        timer.refresh()
+        assertNull(f.notices.sent.single().chime)
     }
 
     @Test fun reschedulingPreservesPausesAndRejectsConflictsBeforeWriting() {

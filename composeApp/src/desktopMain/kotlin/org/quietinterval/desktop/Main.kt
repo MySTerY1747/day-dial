@@ -19,7 +19,6 @@ import androidx.compose.ui.window.*
 import org.quietinterval.*
 import java.awt.EventQueue
 import java.awt.SystemTray
-import java.awt.Toolkit
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import javax.swing.JOptionPane
@@ -49,7 +48,8 @@ internal object MacStatus {
     external fun activate()
     external fun reduceMotion(): Boolean
     external fun prepareAlerts()
-    external fun alert(title: String, body: String, sound: Boolean)
+    external fun alert(title: String, body: String)
+    external fun playChime(wave: ByteArray)
 }
 
 private object IntervalIcon : Painter() {
@@ -96,12 +96,13 @@ fun main() {
                     override fun present(deadline: Deadline) {
                         val title = if (deadline.kind == BlockKind.Focus) "Focus target reached" else "Break target reached"
                         val description = "Keep going in overtime, or finish when you’re ready."
-                        if (mac) {
-                            MacStatus.alert(title, description, deadline.sound)
-                        } else {
-                            if (traySupported) tray.sendNotification(Notification(title, description))
-                            if (deadline.sound) Toolkit.getDefaultToolkit().beep()
-                        }
+                        if (mac) MacStatus.alert(title, description)
+                        else if (traySupported) tray.sendNotification(Notification(title, description))
+                        deadline.chime?.let(::preview)
+                    }
+
+                    override fun preview(chime: Chime) {
+                        if (mac) MacStatus.playChime(chime.wave()) else DesktopChimes.play(chime)
                     }
                 }
             }

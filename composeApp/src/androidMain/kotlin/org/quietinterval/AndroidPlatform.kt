@@ -8,10 +8,17 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.AtomicFile
 import androidx.compose.runtime.Composable
@@ -22,6 +29,8 @@ import java.io.File
 import java.io.FileNotFoundException
 
 private var sharedController: FocusController? = null
+private const val ANDROID_CHIME_PLAYBACK_MS = CHIME_DURATION_MS + 350L
+private val audioHandler by lazy { Handler(Looper.getMainLooper()) }
 
 fun androidFocusController(context: Context): FocusController =
     sharedController ?: FocusController(AndroidJournal(context.applicationContext), AndroidAlerts(context.applicationContext))
@@ -58,15 +67,17 @@ private class AndroidJournal(context: Context) : SnapshotStore {
         null
     }
 
-    override fun write(snapshot: String) {
-        val output = file.startWrite()
-        try {
-            output.write(snapshot.encodeToByteArray())
-            file.finishWrite(output)
-        } catch (error: Exception) {
-            file.failWrite(output)
-            throw error
-        }
+    override fun write(snapshot: String) = file.writeAtomically(snapshot.encodeToByteArray())
+}
+
+private fun AtomicFile.writeAtomically(bytes: ByteArray) {
+    val output = startWrite()
+    try {
+        output.write(bytes)
+        finishWrite(output)
+    } catch (error: Exception) {
+        failWrite(output)
+        throw error
     }
 }
 
@@ -101,22 +112,82 @@ private class AndroidAlerts(private val context: Context) : Alerts {
         ) return
 
         val notifications = context.getSystemService(NotificationManager::class.java)
-        val channel = if (deadline.sound) "intervals" else "intervals_silent"
-        notifications.createNotificationChannel(NotificationChannel(
-            channel, if (deadline.sound) "Focus and break alerts" else "Silent focus and break alerts",
-            if (deadline.sound) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW,
-        ))
+        if (!notifications.areNotificationsEnabled()) return
+        val focus = deadline.kind == BlockKind.Focus
+        val sound = deadline.chime?.let { runCatching { AndroidChimes.notificationUri(context, focus, it) }.getOrNull() }
+        val channelId = when {
+            sound == null -> "intervals_silent"
+            focus -> "intervals_focus_chime"
+            else -> "intervals_break_chime"
+        }
+        val channelName = when {
+            sound == null -> "Silent focus and break alerts"
+            focus -> "Focus chimes"
+            else -> "Break chimes"
+        }
+        val importance = if (sound == null) NotificationManager.IMPORTANCE_LOW
+            else notifications.getNotificationChannel("intervals")?.importance ?: NotificationManager.IMPORTANCE_DEFAULT
+        notifications.createNotificationChannel(NotificationChannel(channelId, channelName, importance).apply {
+            setSound(sound, AndroidChimes.attributes)
+        })
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
             PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
         }
-        val focus = deadline.kind == BlockKind.Focus
         val icon = context.applicationInfo.icon.takeIf { it != 0 } ?: android.R.drawable.ic_dialog_info
-        notifications.notify(1, Notification.Builder(context, channel)
+        val builder = Notification.Builder(context, channelId)
             .setSmallIcon(icon)
             .setContentTitle(if (focus) "Focus target reached" else "Break target reached")
             .setContentText("You’re in overtime. Finish when you’re ready.")
             .setContentIntent(launch)
             .setAutoCancel(true)
-            .build())
+        if (sound == null) {
+            builder.setGroup("day-dial-silent").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+        }
+        notifications.notify(1, builder.build())
+    }
+
+    override fun preview(chime: Chime) = AndroidChimes.play(chime)
+}
+
+private object AndroidChimes {
+    val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+    private var playing: AudioTrack? = null
+
+    fun notificationUri(context: Context, focus: Boolean, chime: Chime): Uri {
+        // Stable channel URLs let Android play the chosen chime even when the app is in the background.
+        val file = timerChimeFile(context, focus)
+        val folder = checkNotNull(file.parentFile)
+        check(folder.isDirectory || folder.mkdirs())
+        AtomicFile(file).writeAtomically(chime.wave())
+        return Uri.Builder().scheme(ContentResolver.SCHEME_CONTENT).authority("${context.packageName}.timer-chimes")
+            .appendPath(file.name).build()
+    }
+
+    fun play(chime: Chime) {
+        val samples = chime.samples()
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(attributes)
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(CHIME_SAMPLE_RATE)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(samples.size * Short.SIZE_BYTES)
+            .build()
+        try {
+            check(track.write(samples, 0, samples.size) == samples.size)
+            playing?.release()
+            playing = track
+            track.play()
+        } catch (error: Exception) {
+            if (playing === track) playing = null
+            track.release()
+            throw error
+        }
+        audioHandler.postDelayed({
+            if (playing === track) {
+                playing = null
+                track.release()
+            }
+        }, ANDROID_CHIME_PLAYBACK_MS)
     }
 }

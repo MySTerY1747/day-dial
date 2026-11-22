@@ -60,7 +60,12 @@ data class Preferences(
     val focusGoal: FocusGoal? = null,
     val focusPresets: List<FocusPreset> = emptyList(),
     val showMenuBarTimerText: Boolean = true,
+    val focusChime: Chime = Chime(),
+    val breakChime: Chime = Chime(),
 ) {
+    internal fun chime(kind: BlockKind): Chime? =
+        (if (kind == BlockKind.Focus) focusChime else breakChime).takeIf { sound && it.volume in 1..100 }
+
     fun duration(kind: BlockKind): Int = when (kind) {
         BlockKind.Focus -> focusMinutes
         BlockKind.ShortBreak -> shortMinutes

@@ -15,5 +15,10 @@
             </intent-filter>
         </activity>
         <receiver android:name="org.quietinterval.DeadlineReceiver" android:exported="false" />
+        <provider
+            android:name="org.quietinterval.TimerChimeProvider"
+            android:authorities="${applicationId}.timer-chimes"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

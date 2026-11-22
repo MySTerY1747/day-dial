@@ -21,12 +21,11 @@ internal fun SettingsPage(
     var focus by remember(current.focusMinutes) { mutableStateOf(current.focusMinutes.toString()) }
     var short by remember(current.shortMinutes) { mutableStateOf(current.shortMinutes.toString()) }
     var long by remember(current.longMinutes) { mutableStateOf(current.longMinutes.toString()) }
-    var sound by remember(current.sound) { mutableStateOf(current.sound) }
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Category?>(null) }
     val values = listOf(focus.toIntOrNull(), short.toIntOrNull(), long.toIntOrNull())
     val next = if (values.all { (it ?: 0) in 1..MAX_MINUTES })
-        current.copy(focusMinutes = values[0]!!, shortMinutes = values[1]!!, longMinutes = values[2]!!, sound = sound) else null
+        current.copy(focusMinutes = values[0]!!, shortMinutes = values[1]!!, longMinutes = values[2]!!) else null
 
     Heading("Settings", compact = !wide)
     val timerSettings: @Composable () -> Unit = {
@@ -37,8 +36,6 @@ internal fun SettingsPage(
                 DurationField("Short break", short, { short = it }, Modifier.weight(1f))
                 DurationField("Long break", long, { long = it }, Modifier.weight(1f))
             }
-            HorizontalDivider(color = Line)
-            PreferenceToggle("Alert sound", "Play a sound when the timer reaches zero on its own.", sound) { sound = it }
             Primary(
                 "Save settings", { next?.let(controller::savePreferences) }, Modifier.testTag("save-settings"),
                 enabled = next != null && next != current,
@@ -74,6 +71,7 @@ internal fun SettingsPage(
             timerSettings()
             categories()
         }
+        ChimeSettings(current, controller)
         FocusPresetSettings(current) { presets ->
             controller.savePreferences(controller.journal.value.preferences.copy(focusPresets = presets))
         }
@@ -179,7 +177,7 @@ private fun TimelineRangePicker(
 }
 
 @Composable
-private fun PreferenceToggle(label: String, description: String, value: Boolean, update: (Boolean) -> Unit) {
+internal fun PreferenceToggle(label: String, description: String, value: Boolean, update: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(value, role = Role.Switch, onValueChange = update)
             .semantics { contentDescription = label }.padding(vertical = 3.dp),

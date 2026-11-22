@@ -11,13 +11,14 @@ data class Deadline(
     val blockId: String,
     val atMillis: Long,
     val kind: BlockKind,
-    val sound: Boolean,
+    val chime: Chime?,
 )
 
 interface Alerts {
     val schedulesWithSystem: Boolean get() = false
     fun schedule(deadline: Deadline?) = Unit
     fun present(deadline: Deadline) = Unit
+    fun preview(chime: Chime) = Unit
 }
 
 object SilentAlerts : Alerts
@@ -250,7 +251,12 @@ class FocusController(
         if (preferences.focusGoal?.isValid == false) return false
         val presets = preferences.focusPresets
         if (presets.any { !it.isValid } || presets.distinctBy { it.name.lowercase() }.size != presets.size) return false
+        if (preferences.focusChime.volume !in 0..100 || preferences.breakChime.volume !in 0..100) return false
         return save(data.value.copy(preferences = preferences))
+    }
+
+    internal fun previewChime(chime: Chime) {
+        if (chime.volume in 1..100) runCatching { alerts.preview(chime) }
     }
 
     private fun pendingDeadline(): Deadline? {
@@ -258,7 +264,7 @@ class FocusController(
         val block = snapshot.active ?: return null
         val deadline = block.deadline() ?: return null
         if (block.announced) return null
-        return Deadline(block.id, deadline, block.kind, snapshot.preferences.sound)
+        return Deadline(block.id, deadline, block.kind, snapshot.preferences.chime(block.kind))
     }
 
     private fun claim(deadline: Deadline, deliver: Boolean) {

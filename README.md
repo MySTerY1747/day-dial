@@ -17,6 +17,8 @@ Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is th
 
 Under **Settings → Focus presets**, save a name and starting durations for focus and both breaks. Pick **Presets** on the idle timer to load those durations. Changing the timer afterwards keeps the saved preset available for next time.
 
+Under **Settings → Chimes**, choose a sound and volume separately for focus and breaks. Use **Preview** to hear each choice, then select **Save chimes**. Set either volume to zero to mute that phase, or turn off **Alert sound** to mute both.
+
 Under **Settings → Timelines**, choose a horizontal or vertical Home timeline and set separate time ranges for Home and Journal. The vertical Home timeline grows on wide windows. Home shows the last four hours by default. The Journal's horizontal day timeline shows a full day by default. For a shorter range, use **Earlier** and **Later** to move through that day.
 
 ## Keyboard shortcuts
@@ -64,7 +66,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 - Each phase has a stable ID. Both finishing and switching save the phase and update the active timer in the same write. The journal counts finished phases and shows the current phase as in progress. Discarding drops the unfinished phase. New records capture actual running segments so pauses appear as gaps and each local day receives its own elapsed time. Week starts are Mondays.
 - Day Dial keeps the existing Quiet Interval storage locations and app IDs. Older focus entries preserve their saved totals and local start day. Their timelines use the outer session window because older versions did not record individual pause times. Break history begins with Day Dial 1.2.0.
 - Desktop uses an atomic local file and a process lock. The default location is under Application Support on macOS, Local AppData on Windows and the XDG data directory on Linux. Mobile uses app-private files. The browser uses local storage and grants one tab exclusive access to the journal. Clearing app data or site storage clears the journal.
-- Local alerts depend on OS permission and delivery. Android uses an inexact system alarm in the background, with a foreground check when the app is in use. iOS uses scheduled local notifications. Desktop alerts require the app to be running. On macOS, **Alert sound** controls the chime and Notification Center settings control the banner. Browser alerts use the open page and can be delayed in a backgrounded tab. A closed browser tab delivers no reminder. Compose may fetch a public fallback font when the browser lacks a glyph.
+- Local alerts depend on OS permission and delivery. Android uses an inexact system alarm in the background, with a foreground check when the app is in use. iOS schedules local notifications with the chosen sound and volume. Desktop alerts require the app to be running. On macOS, the app plays chimes independently of Notification Center banners. Browser alerts use the open page and can be delayed in a backgrounded tab. A closed browser tab delivers no reminder. Compose may fetch a public fallback font when the browser lacks a glyph.
 
 ## Tests and CI
 

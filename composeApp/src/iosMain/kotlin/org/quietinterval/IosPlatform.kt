@@ -5,8 +5,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import platform.AVFAudio.AVAudioPlayer
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryAmbient
 import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSLibraryDirectory
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSString
@@ -60,11 +67,13 @@ private class IosJournal : SnapshotStore {
     }
 }
 
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private class IosAlerts : Alerts {
     override val schedulesWithSystem = true
     private val center = UNUserNotificationCenter.currentNotificationCenter()
     private var scheduled: Deadline? = null
     private var initialized = false
+    private var previewPlayer: AVAudioPlayer? = null
 
     override fun schedule(deadline: Deadline?) {
         if (initialized && scheduled == deadline) return
@@ -83,6 +92,14 @@ private class IosAlerts : Alerts {
         add(deadline, null)
     }
 
+    override fun preview(chime: Chime) {
+        AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryAmbient, error = null)
+        val player = AVAudioPlayer(data = chime.wave().asData(), error = null)
+        previewPlayer?.stop()
+        previewPlayer = player
+        player.play()
+    }
+
     private fun withPermission(action: () -> Unit) {
         center.requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionSound) { granted, _ ->
             if (granted) dispatch_async(dispatch_get_main_queue()) { action() }
@@ -94,9 +111,26 @@ private class IosAlerts : Alerts {
         val content = UNMutableNotificationContent().apply {
             setTitle(if (focus) "Focus target reached" else "Break target reached")
             setBody("You’re in overtime. Finish when you’re ready.")
-            if (deadline.sound) setSound(UNNotificationSound.defaultSound)
+            deadline.chime?.let { chime -> notificationSound(chime)?.let(::setSound) }
         }
         val request = UNNotificationRequest.requestWithIdentifier("quiet-interval-deadline", content, trigger)
         center.addNotificationRequest(request, null)
+    }
+
+    private fun notificationSound(chime: Chime): UNNotificationSound? = runCatching {
+        val manager = NSFileManager.defaultManager
+        val library = checkNotNull(manager.URLForDirectory(NSLibraryDirectory, NSUserDomainMask, null, true, null))
+        val folder = checkNotNull(library.URLByAppendingPathComponent("Sounds", isDirectory = true))
+        val name = "day-dial-v1-${chime.tone.name.lowercase()}-${chime.volume}.wav"
+        val path = checkNotNull(folder.URLByAppendingPathComponent(name)?.path)
+        if (!manager.fileExistsAtPath(path)) {
+            check(manager.createDirectoryAtURL(folder, withIntermediateDirectories = true, attributes = null, error = null))
+            check(chime.wave().asData().writeToFile(path, atomically = true))
+        }
+        UNNotificationSound.soundNamed(name)
+    }.getOrNull()
+
+    private fun ByteArray.asData(): NSData = usePinned {
+        NSData.create(bytes = it.addressOf(0), length = size.toULong())
     }
 }
