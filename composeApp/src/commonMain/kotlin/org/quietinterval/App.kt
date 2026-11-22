@@ -247,8 +247,14 @@ internal fun Primary(text: String, action: () -> Unit, modifier: Modifier = Modi
 }
 
 @Composable
-internal fun Secondary(text: String, action: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    OutlinedButton(onClick = action, enabled = enabled, modifier = modifier.heightIn(min = 44.dp), shape = ControlShape) {
+internal fun Secondary(
+    text: String, action: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+) {
+    OutlinedButton(
+        onClick = action, enabled = enabled, modifier = modifier.heightIn(min = 44.dp),
+        shape = ControlShape, contentPadding = contentPadding,
+    ) {
         Text(text, fontWeight = FontWeight.Medium)
     }
 }

@@ -237,6 +237,7 @@ internal fun TimerPage(
                             Modifier.widthIn(max = 260.dp).fillMaxWidth().testTag("start"),
                         )
                     } else {
+                        val actionPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         Column(
                             Modifier.widthIn(max = 366.dp).fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -249,7 +250,7 @@ internal fun TimerPage(
                                     onClick = { controller.finishPhase(active.id, startNext = true) },
                                     modifier = Modifier.weight(1.6f).heightIn(min = 47.dp).testTag("switch-phase"),
                                     shape = ControlShape,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    contentPadding = actionPadding,
                                 ) {
                                     Text(
                                         journal.nextPhase(kind).switchLabel,
@@ -259,6 +260,7 @@ internal fun TimerPage(
                                 Secondary(
                                     if (active.runningSince == null) "Resume" else "Pause",
                                     controller::togglePause, Modifier.weight(1f).testTag("pause-resume"),
+                                    contentPadding = actionPadding,
                                 )
                             }
                             Row(
@@ -268,6 +270,7 @@ internal fun TimerPage(
                                 Secondary(
                                     TimerAction.Finish.label, { controller.finishPhase(active.id) },
                                     Modifier.weight(1.6f).testTag("finish"),
+                                    contentPadding = actionPadding,
                                 )
                                 TextButton(
                                     onClick = { controller.cancelPhase(active.id) },

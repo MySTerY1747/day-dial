@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.LocalDate
@@ -313,7 +315,11 @@ class DesktopWorkflowTest {
                 val timer = FocusController(store, clock = { epoch }, zone = { TimeZone.UTC })
                 assertTrue(timer.savePreferences(Preferences(focusMinutes = 1, sound = false)))
                 runDesktopComposeUiTest(width = 320, height = 780) {
-                    setContent { QuietIntervalApp(timer) }
+                    setContent {
+                        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.2f)) {
+                            QuietIntervalApp(timer)
+                        }
+                    }
                     assertFalse(timer.journal.value.preferences.showSecondHand)
                     onNodeWithTag("analog-dial", useUnmergedTree = true).assertIsDisplayed()
                     onNodeWithTag("today-overview").assertExists()
@@ -342,7 +348,12 @@ class DesktopWorkflowTest {
                     assertEquals(BlockKind.Focus, timer.journal.value.active?.kind)
                     runOnIdle { epoch += 30_000; timer.refresh() }
                     onNodeWithText("Pause").performScrollTo().assertIsDisplayed().performClick()
-                    onNodeWithText("Resume").assertIsDisplayed()
+                    onNodeWithText("Resume", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+                        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { read ->
+                            val layouts = mutableListOf<TextLayoutResult>()
+                            assertTrue(read(layouts))
+                            assertEquals(1, layouts.single().lineCount)
+                        }
                     runOnIdle { epoch += MINUTE_MS; timer.refresh() }
                     onNodeWithText("Finish & save").performScrollTo().assertIsDisplayed().performClick()
                     assertNull(timer.journal.value.active)
