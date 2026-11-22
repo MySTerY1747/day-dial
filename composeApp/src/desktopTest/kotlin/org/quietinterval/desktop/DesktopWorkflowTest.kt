@@ -7,8 +7,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -207,6 +210,7 @@ class DesktopWorkflowTest {
 
     @Test fun customFocusGoalUpdatesTheStreakDuringASession() = runDesktopComposeUiTest(width = 320, height = 780) {
         val zone = TimeZone.currentSystemDefault()
+        val streakHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         val monday = LocalDate(2025, 1, 13).atStartOfDayIn(zone).toEpochMilliseconds()
         val friday = LocalDate(2025, 1, 10).atStartOfDayIn(zone).toEpochMilliseconds()
         var epoch = monday + 12 * 60 * MINUTE_MS
@@ -231,7 +235,7 @@ class DesktopWorkflowTest {
         assertEquals(FocusGoal(75, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)), timer.journal.value.preferences.focusGoal)
 
         onNodeWithTag("timer").performClick()
-        onNodeWithText("1-day streak").performScrollTo().assertIsDisplayed()
+        onNodeWithText("1-day streak").performScrollTo().assertIsDisplayed().assert(streakHeading)
         onNodeWithText("1h 5m of 1h 15m").assertExists()
         onNodeWithTag("start").performScrollTo().performClick()
         runOnIdle {
@@ -241,7 +245,14 @@ class DesktopWorkflowTest {
         onNodeWithText("2-day streak").performScrollTo().assertIsDisplayed()
         onNodeWithText("1h 20m of 1h 15m").assertExists()
         onNodeWithTag("journal").performClick()
+        onNodeWithText("2-day streak").performScrollTo().assertIsDisplayed().assert(streakHeading)
+        runOnIdle {
+            timer.finishPhase(timer.journal.value.active!!.id)
+            epoch = LocalDate(2025, 1, 14).atStartOfDayIn(zone).toEpochMilliseconds() + 12 * 60 * MINUTE_MS
+            timer.refresh()
+        }
         onNodeWithText("2-day streak").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Rest day").assertIsDisplayed()
 
         onNodeWithTag("settings").performClick()
         onNodeWithText("Turn off goal").performScrollTo().performClick()
