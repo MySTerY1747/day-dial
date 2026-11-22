@@ -70,9 +70,9 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ./gradlew :composeApp:desktopTest
 ```
 
-Shared tests cover phase handoffs, live adjustments, pause and recovery, alert delivery, notes, storage failure, overlap validation, older journals and reporting across midnight and daylight-saving changes. Desktop UI tests cover the idle minute-hand gesture, Home timeline dragging, Journal layouts, manual entries, rescheduling and a saved focus and break cycle. GitHub Actions is configured to build and package on the three desktop hosts and to build Android, iOS simulator and browser targets.
+Shared tests cover phase handoffs, live adjustments, pause and recovery, alert delivery, notes, storage failure, overlap validation, older journals and reporting across midnight and daylight-saving changes. Desktop UI tests cover the four active timer actions, focus streaks, the idle minute-hand gesture, Home timeline dragging, Journal layouts, manual entries and rescheduling. GitHub Actions is configured to build and package on the three desktop hosts and to build Android, iOS simulator and browser targets.
 
-For 1.5.0, all 37 desktop tests passed. The macOS disk image passed signature verification and launched with an existing journal. A native probe verified the menu bar countdown and whole-minute display. Chromium checks covered the timeline cursors in both orientations, the Journal Add control, and focus goal persistence. Android checks verified the upgrade and goal settings at 320 dp. Both iOS builds linked successfully. Runtime checks for iOS, Windows and Linux are pending.
+For 1.6.0, all 37 desktop tests passed. The macOS disk image passed signature verification and launched with an existing journal. A native probe exercised menu actions and shortcut event handling. Chromium checked the timer controls and streak layout at 320 px, including after reload. Android checked the upgrade, timer actions and streak card at 320 dp. Both iOS builds linked successfully. Runtime checks for iOS, Windows and Linux are pending.
 
 ## License
 
