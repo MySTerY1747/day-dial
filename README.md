@@ -6,7 +6,7 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation k
 
 ## Try it
 
-1. **Start focus** immediately uses the remembered starting duration. Before starting, drag the minute hand on the analog clock, use the buttons beside the time, or choose **Set duration**.
+1. **Start focus** uses the remembered starting duration. The defaults are 25 minutes for focus, 5 for a short break, and 20 for a long break. Before starting, drag the minute hand on the analog clock, use the buttons beside the time, or choose **Set duration**.
 2. Use **−5 / +5** during focus or a break, even while paused. At 12 minutes of overtime, **+5** gives you five fresh minutes from now. A manual adjustment past zero is silent.
 3. Choose **Break**, **Long break**, or **Focus** to save the active block and start the named phase. **Finish & save** records the block and stops the timer. **Pause** freezes the clock until you choose **Resume**. **Discard** stops the timer and drops the current block. Both focus and breaks can run into overtime.
 4. Open **Journal** for a daily timeline or agenda, weekday bars, and a monthly calendar. Select a day to open its activity. Day compares with the same weekday last week. Week shows your four-week average and **Best hours**, ranked by median uninterrupted stretch in the 28 days through that week. Use the category filter to compare types of work. An hour needs focus on at least two days to qualify.
@@ -19,7 +19,7 @@ Under **Settings → Focus presets**, save a name and starting durations for foc
 
 Under **Settings → Chimes**, choose a sound and volume separately for focus and breaks. Use **Preview** to hear each choice, then select **Save chimes**. Set either volume to zero to mute that phase, or turn off **Alert sound** to mute both.
 
-Under **Settings → Timelines**, choose a horizontal or vertical Home timeline and set separate time ranges for Home and Journal. The vertical Home timeline grows on wide windows. Home shows the last four hours by default. The Journal's horizontal day timeline shows a full day by default. For a shorter range, use **Earlier** and **Later** to move through that day.
+Home defaults to a vertical timeline showing the last four hours. It grows on wide windows. Under **Settings → Timelines**, you can switch Home to horizontal and set separate time ranges for Home and Journal. The Journal's horizontal day timeline shows a full day by default. For a shorter range, use **Earlier** and **Later** to move through that day.
 
 ## Keyboard shortcuts
 

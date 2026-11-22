@@ -53,7 +53,7 @@ data class Preferences(
     val showSecondHand: Boolean = false,
     val showOverview: Boolean = true,
     val phaseAnimations: Boolean = true,
-    val timelineDirection: TimelineDirection = TimelineDirection.Horizontal,
+    val timelineDirection: TimelineDirection = TimelineDirection.Vertical,
     val homeTimeline: TimelineRange = TimelineRange.FourHours,
     val journalTimeline: TimelineRange = TimelineRange.FullDay,
     val journalDayLayout: JournalDayLayout = JournalDayLayout.Timeline,

@@ -238,7 +238,6 @@ class DesktopWorkflowTest {
             onNodeWithTag("cancel-phase").performScrollTo().performClick()
 
             onNodeWithTag("settings").performClick()
-            onNodeWithTag("timeline-vertical").performScrollTo().performClick()
             onNodeWithContentDescription("Home timeline length, 2h").performScrollTo().performClick()
             onNodeWithContentDescription("Journal timeline length, 4h").performScrollTo().performClick()
             onNodeWithTag("timer").performClick()
@@ -254,9 +253,12 @@ class DesktopWorkflowTest {
             onNodeWithText("16:00").assertExists()
             onNodeWithTag("journal-agenda").performScrollTo().performClick()
             onNodeWithTag("phase-timeline").assertDoesNotExist()
+            onNodeWithTag("settings").performClick()
+            onNodeWithTag("timeline-horizontal").performScrollTo().performClick()
         }
         val reopened = FocusController(store, clock = { epoch }, zone = { zone })
         assertEquals(timer.journal.value.preferences, reopened.journal.value.preferences)
+        assertEquals(TimelineDirection.Horizontal, reopened.journal.value.preferences.timelineDirection)
         assertEquals(TimelineRange.TwoHours, reopened.journal.value.preferences.homeTimeline)
         assertEquals(JournalDayLayout.Agenda, reopened.journal.value.preferences.journalDayLayout)
     }

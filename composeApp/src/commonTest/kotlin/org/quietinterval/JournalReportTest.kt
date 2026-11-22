@@ -73,7 +73,8 @@ class JournalReportTest {
                        "overtimeMillis":0,"intention":"Reading","categoryId":null,"note":""}]
         }""")
         assertEquals(2, journal.schemaVersion)
-        assertEquals(TimelineDirection.Horizontal, journal.preferences.timelineDirection)
+        assertEquals(TimelineDirection.Vertical, journal.preferences.timelineDirection)
+        assertEquals(listOf(25, 5, 20), BlockKind.entries.map(journal.preferences::duration))
         assertEquals(TimelineRange.FourHours, journal.preferences.homeTimeline)
         assertEquals(TimelineRange.FullDay, journal.preferences.journalTimeline)
         val old = journal.entries.single()
