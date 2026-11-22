@@ -23,6 +23,35 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 @Composable
+internal fun BestFocusHours(hours: List<FocusHour>, through: LocalDate) {
+    Panel(Modifier.fillMaxWidth().testTag("best-hours")) {
+        PanelTitle("Best hours", "Typical uninterrupted focus by start hour · 28 days through ${through.shortLabel()}")
+        if (hours.isEmpty()) {
+            Text("Log focus starting in the same hour on at least two days to see a pattern.", color = Muted, fontSize = 14.sp)
+        } else {
+            val peak = hours.first().medianMillis
+            for (hour in hours) {
+                val start = hour.hour.toString().padStart(2, '0')
+                val end = (hour.hour + 1).toString().padStart(2, '0')
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("$start:00–$end:00", Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                        Text(focusTime(hour.medianMillis), color = Accent, fontWeight = FontWeight.SemiBold)
+                    }
+                    Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(Line)) {
+                        Box(Modifier.fillMaxWidth((hour.medianMillis.toDouble() / peak).toFloat()).fillMaxHeight().background(Accent))
+                    }
+                    Text("${hour.stretches} stretches across ${hour.days} days", color = Muted, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun JournalDayChart(days: List<DailyTotal>, today: LocalDate, calendar: Boolean, openDay: (LocalDate) -> Unit) {
     val peak = (days.maxOfOrNull { it.totalMillis } ?: 0).coerceAtLeast(1)
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

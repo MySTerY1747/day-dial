@@ -19,6 +19,8 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -65,6 +67,44 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class DesktopWorkflowTest {
+    @Test fun bestHoursFollowsTheJournalCategoryFilterAndEntryChanges() = runDesktopComposeUiTest(width = 320, height = 780) {
+        val zone = TimeZone.currentSystemDefault()
+        val noon = 12 * 60 * MINUTE_MS
+        val epoch = LocalDate(2025, 1, 19).atStartOfDayIn(zone).toEpochMilliseconds() + noon
+        val timer = FocusController(object : SnapshotStore {
+            override fun read(): String? = null
+            override fun write(snapshot: String) = Unit
+        }, clock = { epoch }, zone = { zone })
+        timer.saveCategory(null, "Writing")
+        timer.saveCategory(null, "Admin")
+        val (writing, admin) = timer.journal.value.categories
+        for (day in listOf(17, 18)) {
+            val start = LocalDate(2025, 1, day).atStartOfDayIn(zone).toEpochMilliseconds()
+            val morning = start + 9 * 60 * MINUTE_MS
+            val afternoon = start + 14 * 60 * MINUTE_MS
+            assertTrue(timer.addFocusEntry(TimeSpan(morning, morning + 45 * MINUTE_MS), "", writing.id, ""))
+            assertTrue(timer.addFocusEntry(TimeSpan(afternoon, afternoon + 30 * MINUTE_MS), "", admin.id, ""))
+        }
+        setContent {
+            CompositionLocalProvider(LocalInlineEditors provides true) { QuietIntervalApp(timer) }
+        }
+        onNodeWithTag("journal").performClick()
+        onNodeWithText("Week").performClick()
+        onNodeWithText("Best hours").performScrollTo().assertIsDisplayed()
+        onNodeWithText("09:00–10:00").performScrollTo().assertIsDisplayed()
+        onNodeWithText("14:00–15:00").performScrollTo().assertIsDisplayed()
+        onNodeWithText("All focus categories").performScrollTo().performClick()
+        onNode(hasText("Writing") and hasClickAction()).performScrollTo().performClick()
+        onNodeWithText("14:00–15:00").assertDoesNotExist()
+        onNodeWithText("09:00–10:00").performScrollTo().assertIsDisplayed()
+        runOnIdle {
+            val entry = timer.journal.value.entries.first { it.categoryId == writing.id }
+            assertTrue(timer.deleteEntry(entry.id))
+        }
+        onNodeWithText("Log focus starting in the same hour on at least two days to see a pattern.")
+            .performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun theMacMenuBarTextSettingPersists() = runDesktopComposeUiTest(width = 1030, height = 740) {
         val store = object : SnapshotStore {
             private var snapshot: String? = null

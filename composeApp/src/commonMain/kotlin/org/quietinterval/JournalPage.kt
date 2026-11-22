@@ -138,6 +138,12 @@ internal fun JournalPage(controller: FocusController, journal: Journal, today: L
             }
         }
 
+        if (period == Period.Week) {
+            val through = minOf(today, last.minus(Period.Day.step))
+            val hours = remember(journal.entries, through, category, zone) { journal.entries.focusHours(through, category, zone) }
+            BestFocusHours(hours.take(3), through)
+        }
+
         if (report.categoryMillis.keys.any { it != null }) {
             Panel(Modifier.fillMaxWidth()) {
                 PanelTitle("Focus by category")
