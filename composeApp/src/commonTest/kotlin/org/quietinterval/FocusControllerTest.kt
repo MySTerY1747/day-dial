@@ -30,6 +30,52 @@ class FocusControllerTest {
         fun step(milliseconds: Long) { now += milliseconds }
     }
 
+    @Test fun presetsLoadAllStartingDurationsAndRemainIntactDuringTheCycle() {
+        val f = Fixture()
+        val timer = f.launch()
+        val deep = FocusPreset("Deep work", 45, 10, 30)
+        val admin = FocusPreset("Admin", 15, 5, 12)
+        assertTrue(timer.savePreferences(Preferences(focusPresets = listOf(deep, admin))))
+        assertTrue(timer.applyFocusPreset(deep.name))
+        val restored = f.launch()
+        val settings = restored.journal.value.preferences
+        assertEquals(listOf(45, 10, 30), BlockKind.entries.map(settings::duration))
+
+        assertTrue(restored.start(BlockKind.Focus))
+        val focus = assertNotNull(restored.journal.value.active)
+        assertEquals(45 * MINUTE_MS, focus.targetMillis)
+        assertFalse(restored.applyFocusPreset(admin.name))
+        assertTrue(restored.adjustActiveTime(add = true))
+        assertEquals(50 * MINUTE_MS, restored.journal.value.active?.targetMillis)
+        f.step(MINUTE_MS)
+        restored.finishPhase(focus.id, startNext = true)
+        val rest = assertNotNull(restored.journal.value.active)
+        assertEquals(BlockKind.ShortBreak, rest.kind)
+        assertEquals(10 * MINUTE_MS, rest.targetMillis)
+        restored.finishPhase(rest.id)
+        assertTrue(restored.start(BlockKind.LongBreak))
+        assertEquals(30 * MINUTE_MS, restored.journal.value.active?.targetMillis)
+        assertEquals(listOf(deep, admin), f.launch().journal.value.preferences.focusPresets)
+    }
+
+    @Test fun invalidPresetsAndFailedPresetWritesPreserveSavedSettings() {
+        val f = Fixture()
+        f.storage.snapshot = """{"schemaVersion":2,"preferences":{"focusMinutes":19}}"""
+        val timer = f.launch()
+        assertTrue(timer.journal.value.preferences.focusPresets.isEmpty())
+        val deep = FocusPreset("Deep work", 45, 10, 30)
+        val settings = timer.journal.value.preferences.copy(focusPresets = listOf(deep))
+        assertTrue(timer.savePreferences(settings))
+        assertFalse(timer.savePreferences(settings.copy(focusPresets = listOf(deep, deep.copy(name = "DEEP WORK")))))
+        assertFalse(timer.savePreferences(settings.copy(focusPresets = listOf(deep.copy(name = " ")))))
+        assertFalse(timer.savePreferences(settings.copy(focusPresets = listOf(deep.copy(shortMinutes = 0)))))
+        assertFalse(timer.applyFocusPreset("Removed preset"))
+        f.storage.failWrite = true
+        assertFalse(timer.applyFocusPreset(deep.name))
+        assertEquals(settings, timer.journal.value.preferences)
+        assertEquals(settings, f.launch().journal.value.preferences)
+    }
+
     @Test fun pauseAndRelaunchDoNotCountPausedTime() {
         val f = Fixture()
         val timer = f.launch()

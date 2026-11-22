@@ -12,6 +12,7 @@ const val APP_NAME = "Day Dial"
 const val MINUTE_MS = 60_000L
 const val MAX_MINUTES = 720
 const val TIMER_STEP_MINUTES = 5
+internal const val MAX_PRESET_NAME_LENGTH = 40
 
 @Serializable
 enum class BlockKind(val title: String) {
@@ -35,6 +36,13 @@ enum class TimelineRange(val hours: Int) {
 }
 
 @Serializable
+data class FocusPreset(val name: String, val focusMinutes: Int, val shortMinutes: Int, val longMinutes: Int) {
+    internal val isValid: Boolean
+        get() = name.isNotBlank() && name == name.trim() && name.length <= MAX_PRESET_NAME_LENGTH &&
+            focusMinutes in 1..MAX_MINUTES && shortMinutes in 1..MAX_MINUTES && longMinutes in 1..MAX_MINUTES
+}
+
+@Serializable
 data class Preferences(
     val focusMinutes: Int = 25,
     val shortMinutes: Int = 5,
@@ -50,6 +58,7 @@ data class Preferences(
     val journalTimeline: TimelineRange = TimelineRange.FullDay,
     val journalDayLayout: JournalDayLayout = JournalDayLayout.Timeline,
     val focusGoal: FocusGoal? = null,
+    val focusPresets: List<FocusPreset> = emptyList(),
 ) {
     fun duration(kind: BlockKind): Int = when (kind) {
         BlockKind.Focus -> focusMinutes

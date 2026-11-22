@@ -106,6 +106,15 @@ class FocusController(
         return savePreferences(data.value.preferences.withDuration(kind, minutes))
     }
 
+    fun applyFocusPreset(name: String): Boolean {
+        val current = data.value
+        if (current.active != null) return false
+        val preset = current.preferences.focusPresets.firstOrNull { it.name == name } ?: return false
+        return savePreferences(current.preferences.copy(
+            focusMinutes = preset.focusMinutes, shortMinutes = preset.shortMinutes, longMinutes = preset.longMinutes,
+        ))
+    }
+
     fun refresh(restoring: Boolean = false, foregroundAlert: Boolean = false) {
         val at = clock()
         time.value = at
@@ -239,6 +248,8 @@ class FocusController(
     fun savePreferences(preferences: Preferences): Boolean {
         if (BlockKind.entries.any { preferences.duration(it) !in 1..MAX_MINUTES }) return false
         if (preferences.focusGoal?.isValid == false) return false
+        val presets = preferences.focusPresets
+        if (presets.any { !it.isValid } || presets.distinctBy { it.name.lowercase() }.size != presets.size) return false
         return save(data.value.copy(preferences = preferences))
     }
 

@@ -43,6 +43,7 @@ internal fun TimerPage(
     var selected by remember { mutableStateOf(BlockKind.Focus) }
     var details by remember { mutableStateOf(false) }
     var exactDuration by remember(active?.id) { mutableStateOf(false) }
+    var choosingPreset by remember(active?.id) { mutableStateOf(false) }
     val kind = active?.kind ?: selected
     val minutes = journal.preferences.duration(selected)
     val startingMillis = minutes * MINUTE_MS
@@ -67,7 +68,20 @@ internal fun TimerPage(
                     TagButton(option.title, option == selected, {
                         selected = option
                         exactDuration = false
+                        choosingPreset = false
                     }, Modifier.testTag("mode-${option.name}"))
+                }
+                if (journal.preferences.focusPresets.isNotEmpty()) {
+                    TagButton("Presets", choosingPreset, { choosingPreset = !choosingPreset })
+                }
+            }
+            if (choosingPreset) {
+                FocusPresetPicker(journal.preferences.focusPresets) { preset ->
+                    if (controller.applyFocusPreset(preset.name)) {
+                        selected = BlockKind.Focus
+                        exactDuration = false
+                        choosingPreset = false
+                    }
                 }
             }
         }

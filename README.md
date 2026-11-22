@@ -15,6 +15,8 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation k
 
 Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is the default and includes an exact readout beneath the hands. Enable **Show second hand** to add the second hand. Turn off **Today overview** for the timer-only layout. **Phase animations** controls the brief visual cue when a phase begins.
 
+Under **Settings → Focus presets**, save a name and starting durations for focus and both breaks. Pick **Presets** on the idle timer to load those durations. Changing the timer afterwards keeps the saved preset available for next time.
+
 Under **Settings → Timelines**, choose a horizontal or vertical Home timeline and set separate time ranges for Home and Journal. The vertical Home timeline grows on wide windows. Home shows the last four hours by default. The Journal's horizontal day timeline shows a full day by default. For a shorter range, use **Earlier** and **Later** to move through that day.
 
 ## Keyboard shortcuts

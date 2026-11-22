@@ -40,6 +40,7 @@ import kotlinx.datetime.atStartOfDayIn
 import org.quietinterval.BlockKind
 import org.quietinterval.FocusController
 import org.quietinterval.FocusGoal
+import org.quietinterval.FocusPreset
 import org.quietinterval.IntervalTheme
 import org.quietinterval.JournalDayLayout
 import org.quietinterval.LocalInlineEditors
@@ -64,6 +65,46 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class DesktopWorkflowTest {
+    @Test fun createLoadEditAndRemoveAPresetOnAPhoneSizedScreen() = runDesktopComposeUiTest(width = 320, height = 780) {
+        val epoch = Instant.parse("2025-01-19T12:00:00Z").toEpochMilliseconds()
+        val timer = FocusController(object : SnapshotStore {
+            override fun read(): String? = null
+            override fun write(snapshot: String) = Unit
+        }, clock = { epoch })
+        setContent { QuietIntervalApp(timer) }
+
+        onNodeWithText("Presets").assertDoesNotExist()
+        onNodeWithTag("settings").performClick()
+        onNodeWithText("Add preset").performScrollTo().assertIsDisplayed().performClick()
+        onNodeWithText("Save preset").performScrollTo().assertIsNotEnabled()
+        onNodeWithTag("preset-name").performScrollTo().performTextReplacement("Deep work")
+        onNodeWithTag("preset-focus").performScrollTo().performTextReplacement("45")
+        onNodeWithTag("preset-break").performScrollTo().performTextReplacement("10")
+        onNodeWithTag("preset-long-break").performScrollTo().performTextReplacement("30")
+        onNodeWithText("Save preset").performScrollTo().performClick()
+        assertEquals(listOf(FocusPreset("Deep work", 45, 10, 30)), timer.journal.value.preferences.focusPresets)
+
+        onNodeWithTag("timer").performClick()
+        onNodeWithText("Presets").assertIsDisplayed().performClick()
+        onNodeWithText("Deep work").performScrollTo().performClick()
+        onNodeWithContentDescription("Ready, 45:00").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("start").performScrollTo().performClick()
+        onNodeWithText("Presets").assertDoesNotExist()
+        onNodeWithTag("switch-phase").performScrollTo().performClick()
+        onNodeWithContentDescription("Short break, 10:00").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("cancel-phase").performScrollTo().performClick()
+
+        onNodeWithTag("settings").performClick()
+        onNodeWithContentDescription("Edit Deep work preset").performScrollTo().performClick()
+        onNodeWithTag("preset-name").performScrollTo().performTextReplacement("Writing")
+        onNodeWithText("Save preset").performScrollTo().performClick()
+        onNodeWithContentDescription("Edit Writing preset").performScrollTo().performClick()
+        onNodeWithText("Remove preset").performScrollTo().performClick()
+        onNodeWithTag("timer").performClick()
+        onNodeWithText("Presets").assertDoesNotExist()
+        assertEquals(45, timer.journal.value.preferences.focusMinutes)
+    }
+
     @Test fun longSidebarTotalFitsOnOneLine() = runComposeUiTest {
         setContent {
             IntervalTheme {

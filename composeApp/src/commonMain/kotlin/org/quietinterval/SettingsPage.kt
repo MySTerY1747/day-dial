@@ -72,6 +72,9 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
             timerSettings()
             categories()
         }
+        FocusPresetSettings(current) { presets ->
+            controller.savePreferences(controller.journal.value.preferences.copy(focusPresets = presets))
+        }
         FocusGoalSettings(current.focusGoal) { controller.savePreferences(current.copy(focusGoal = it)) }
         Panel(Modifier.fillMaxWidth().testTag("appearance-settings")) {
             PanelTitle("Appearance")
