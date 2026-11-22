@@ -165,23 +165,22 @@ class FocusController(
         return block.kind == BlockKind.Focus && replaceBlock(block.copy(note = note.take(20_000)))
     }
 
-    fun finishPhase(id: String) {
-        finish(id)
-    }
-
-    internal fun finish(id: String): Entry? {
+    fun finishPhase(id: String, startNext: Boolean = false): Entry? {
         val current = data.value
         current.entries.firstOrNull { it.id == id }?.let { return it }
         val block = current.active ?: return null
         if (block.id != id) return null
         val ended = clock()
         val entry = block.asEntry(ended)
-        val nextKind = current.nextPhase(block.kind)
         val previousSetup = current.focusSetup()
         val setup = if (block.kind == BlockKind.Focus) FocusSetup(block.intention.trim(), block.categoryId)
             else validSetup(previousSetup.intention, previousSetup.categoryId)
+        val nextBlock = if (startNext) {
+            val kind = current.nextPhase(block.kind)
+            newBlock(kind, ended, current.preferences.duration(kind), setup)
+        } else null
         val next = current.copy(
-            active = newBlock(nextKind, ended, current.preferences.duration(nextKind), setup),
+            active = nextBlock,
             entries = current.entries + entry,
             completedFocusBlocks = current.completedFocusBlocks + if (block.kind == BlockKind.Focus) 1 else 0,
             lastFocus = setup,

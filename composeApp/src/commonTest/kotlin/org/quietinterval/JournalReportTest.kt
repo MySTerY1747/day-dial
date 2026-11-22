@@ -42,7 +42,7 @@ class JournalReportTest {
         resumed.togglePause()
         now += 3 * MINUTE_MS
         val focus = assertNotNull(resumed.journal.value.active)
-        resumed.finishPhase(focus.id)
+        resumed.finishPhase(focus.id, startNext = true)
         val rest = assertNotNull(resumed.journal.value.active)
         now += 4 * MINUTE_MS
 
@@ -54,9 +54,9 @@ class JournalReportTest {
         assertTrue(live.entries.getValue(today).single { it.entry.id == rest.id }.inProgress)
 
         resumed.finishPhase(rest.id)
-        resumed.finishPhase(rest.id)
-        resumed.cancelPhase(resumed.journal.value.active!!.id)
+        resumed.finishPhase(rest.id, startNext = true)
         val journal = launch().journal.value
+        assertNull(journal.active)
         assertEquals(2, journal.entries.size)
         assertEquals(2, journal.entries.first().spans?.size)
         assertEquals(2 * MINUTE_MS, journal.report(yesterday, Period.Day, zone = TimeZone.UTC).focusMillis)

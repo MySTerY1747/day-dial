@@ -58,7 +58,6 @@ internal fun TimerPage(
             transition.animateTo(0f, tween(durationMillis = 400))
         } else transition.snapTo(0f)
     }
-    val next = journal.nextPhase(kind)
     Heading("Timer", compact = !wide)
 
     val controls: @Composable ColumnScope.() -> Unit = {
@@ -144,8 +143,6 @@ internal fun TimerPage(
                                 Modifier.padding(start = 9.dp), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                             )
                         }
-                        Spacer(Modifier.weight(1f))
-                        if (spacious && active != null) Text("Next · ${next.title}", color = Muted, fontSize = 13.sp)
                     }
 
                     Column(
@@ -240,25 +237,45 @@ internal fun TimerPage(
                             Modifier.widthIn(max = 260.dp).fillMaxWidth().testTag("start"),
                         )
                     } else {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        Column(
+                            Modifier.widthIn(max = 366.dp).fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Primary(
-                                if (kind == BlockKind.Focus) "Finish focus" else "Finish break",
-                                { controller.finishPhase(active.id) },
-                                Modifier.testTag("finish"),
-                            )
-                            Secondary(
-                                if (active.runningSince == null) "Resume" else "Pause",
-                                controller::togglePause, Modifier.testTag("pause-resume"),
-                            )
-                            TextButton(
-                                onClick = { controller.cancelPhase(active.id) },
-                                modifier = Modifier.heightIn(min = 45.dp).testTag("cancel-phase"),
-                            ) { Text("Cancel", color = Muted) }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Button(
+                                    onClick = { controller.finishPhase(active.id, startNext = true) },
+                                    modifier = Modifier.weight(1.6f).heightIn(min = 47.dp).testTag("switch-phase"),
+                                    shape = ControlShape,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        journal.nextPhase(kind).switchLabel,
+                                        fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                                    )
+                                }
+                                Secondary(
+                                    if (active.runningSince == null) "Resume" else "Pause",
+                                    controller::togglePause, Modifier.weight(1f).testTag("pause-resume"),
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Secondary(
+                                    TimerAction.Finish.label, { controller.finishPhase(active.id) },
+                                    Modifier.weight(1.6f).testTag("finish"),
+                                )
+                                TextButton(
+                                    onClick = { controller.cancelPhase(active.id) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("cancel-phase"),
+                                    shape = ControlShape,
+                                ) { Text(TimerAction.Cancel.label, color = Muted) }
+                            }
                         }
-                        if (!spacious) Text("Next · ${next.title}", color = Muted, fontSize = 13.sp)
                     }
                 }
             }

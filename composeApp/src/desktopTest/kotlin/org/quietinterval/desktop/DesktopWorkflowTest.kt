@@ -9,9 +9,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -49,6 +51,7 @@ import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -133,12 +136,10 @@ class DesktopWorkflowTest {
         timer.start(BlockKind.Focus, 25, "Prior week")
         epoch += 10 * MINUTE_MS
         timer.finishPhase(timer.journal.value.active!!.id)
-        timer.cancelPhase(timer.journal.value.active!!.id)
         epoch = LocalDate(2025, 1, 19).atStartOfDayIn(zone).toEpochMilliseconds() + noon
         timer.start(BlockKind.Focus, 25, "Read")
         epoch += 25 * MINUTE_MS
         timer.finishPhase(timer.journal.value.active!!.id)
-        timer.cancelPhase(timer.journal.value.active!!.id)
         setContent { QuietIntervalApp(timer) }
         onNodeWithTag("journal").performClick()
         onNodeWithText("12 Jan · 10m focus").assertExists()
@@ -167,7 +168,6 @@ class DesktopWorkflowTest {
         timer.start(BlockKind.Focus, 25, "Edited focus")
         epoch += 25 * MINUTE_MS
         timer.finishPhase(timer.journal.value.active!!.id)
-        timer.cancelPhase(timer.journal.value.active!!.id)
         setContent {
             CompositionLocalProvider(LocalInlineEditors provides true) { QuietIntervalApp(timer) }
         }
@@ -261,7 +261,6 @@ class DesktopWorkflowTest {
         timer.start(BlockKind.ShortBreak, 20)
         epoch = minute(200)
         timer.finishPhase(timer.journal.value.active!!.id)
-        timer.cancelPhase(timer.journal.value.active!!.id)
         epoch = minute(240)
         timer.addFocusEntry(TimeSpan(minute(120), minute(150)), "Focus", null, "")
         timer.savePreferences(Preferences(timelineDirection = TimelineDirection.Vertical))
@@ -302,7 +301,7 @@ class DesktopWorkflowTest {
             FileJournal(directory).use { store ->
                 val timer = FocusController(store, clock = { epoch }, zone = { TimeZone.UTC })
                 assertTrue(timer.savePreferences(Preferences(focusMinutes = 1, sound = false)))
-                runComposeUiTest {
+                runDesktopComposeUiTest(width = 320, height = 780) {
                     setContent { QuietIntervalApp(timer) }
                     assertFalse(timer.journal.value.preferences.showSecondHand)
                     onNodeWithTag("analog-dial", useUnmergedTree = true).assertIsDisplayed()
@@ -325,15 +324,26 @@ class DesktopWorkflowTest {
                     onNodeWithTag("subtract-time").performClick()
                     onNodeWithContentDescription("Overtime, +00:00").assertIsDisplayed()
                     runOnIdle { epoch += 7_000; timer.refresh() }
-                    onNodeWithTag("finish").performClick()
+                    onNodeWithText("Switch to break").performScrollTo().assertIsDisplayed().performClick()
                     assertEquals(BlockKind.ShortBreak, timer.journal.value.active?.kind)
-                    onNodeWithTag("finish").performClick()
+                    runOnIdle { epoch += 20_000; timer.refresh() }
+                    onNodeWithText("Switch to focus").performScrollTo().assertIsDisplayed().performClick()
                     assertEquals(BlockKind.Focus, timer.journal.value.active?.kind)
-                    onNodeWithTag("cancel-phase").performClick()
+                    runOnIdle { epoch += 30_000; timer.refresh() }
+                    onNodeWithText("Pause").performScrollTo().assertIsDisplayed().performClick()
+                    onNodeWithText("Resume").assertIsDisplayed()
+                    runOnIdle { epoch += MINUTE_MS; timer.refresh() }
+                    onNodeWithText("Finish & save").performScrollTo().assertIsDisplayed().performClick()
+                    assertNull(timer.journal.value.active)
+                    assertEquals(30_000L, timer.journal.value.entries.last().activeMillis)
+                    onNodeWithTag("start").performScrollTo().performClick()
+                    runOnIdle { epoch += 25_000; timer.refresh() }
+                    onNodeWithText("Discard").performScrollTo().assertIsDisplayed().performClick()
+                    assertNull(timer.journal.value.active)
                     onNodeWithTag("journal").performClick()
-                    onNodeWithText("Check the release").performScrollTo().assertIsDisplayed()
+                    onAllNodesWithText("Check the release").assertCountEquals(2)
                     onNodeWithText("+7s overtime").performScrollTo().assertIsDisplayed()
-                    assertEquals(74_000L, timer.journal.value.entries.single { it.kind == BlockKind.Focus }.activeMillis)
+                    assertEquals(74_000L, timer.journal.value.entries.first().activeMillis)
                 }
             }
             FileJournal(directory).use { reopened ->
@@ -342,9 +352,10 @@ class DesktopWorkflowTest {
                 runComposeUiTest {
                     setContent { QuietIntervalApp(restored) }
                     onNodeWithTag("journal").performClick()
-                    onNodeWithText("Check the release").performScrollTo().assertIsDisplayed()
-                    onNodeWithText("2 completed phases").performScrollTo().assertIsDisplayed()
-                    assertEquals(2, restored.journal.value.entries.size)
+                    onAllNodesWithText("Check the release").assertCountEquals(2)
+                    onNodeWithText("3 completed phases").performScrollTo().assertIsDisplayed()
+                    assertEquals(3, restored.journal.value.entries.size)
+                    assertNull(restored.journal.value.active)
                 }
             }
         } finally {

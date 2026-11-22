@@ -41,7 +41,7 @@ internal object MacStatus {
     }
 
     external fun install(action: DesktopAction)
-    external fun update(title: String, summary: String, pause: String, finish: String, running: Boolean, canStart: Boolean)
+    external fun update(title: String, summary: String, pause: String, switchPhase: String, running: Boolean, canStart: Boolean)
     external fun configureShortcuts(enabled: Boolean)
     external fun activate()
     external fun reduceMotion(): Boolean
@@ -125,7 +125,7 @@ fun main() {
                 else -> "${active.kind.title}  ${face.time} · ${face.label}"
             }
             val pause = if (active?.runningSince == null) "Resume" else "Pause"
-            val finish = if (active?.kind == BlockKind.Focus) "Finish focus" else "Finish break"
+            val switchPhase = active?.let { journal.nextPhase(it.kind).switchLabel } ?: TimerAction.Switch.label
             var visible by remember { mutableStateOf(true) }
             var bringToFront by remember { mutableStateOf(0) }
             var registrations by remember { mutableStateOf(0) }
@@ -164,8 +164,8 @@ fun main() {
                 LaunchedEffect(journal.preferences.globalShortcuts, ready) {
                     MacStatus.configureShortcuts(ready && journal.preferences.globalShortcuts)
                 }
-                LaunchedEffect(status, summary, pause, finish, canStart, running) {
-                    MacStatus.update(status, summary, pause, finish, running, canStart)
+                LaunchedEffect(status, summary, pause, switchPhase, canStart, running) {
+                    MacStatus.update(status, summary, pause, switchPhase, running, canStart)
                 }
             }
             if (traySupported) Tray(icon = IntervalIcon, state = tray, tooltip = title, onAction = show) {
@@ -177,8 +177,9 @@ fun main() {
                 Item("Subtract 5 minutes", enabled = running, onClick = { select(TimerAction.Subtract) })
                 Item("Add 5 minutes", enabled = running, onClick = { select(TimerAction.Add) })
                 Item(pause, enabled = running, onClick = { select(TimerAction.PauseResume) })
-                Item(finish, enabled = running, onClick = { select(TimerAction.Finish) })
-                Item("Cancel cycle", enabled = running, onClick = { select(TimerAction.Cancel) })
+                Item(switchPhase, enabled = running, onClick = { select(TimerAction.Switch) })
+                Item(TimerAction.Finish.label, enabled = running, onClick = { select(TimerAction.Finish) })
+                Item(TimerAction.Cancel.label, enabled = running, onClick = { select(TimerAction.Cancel) })
                 Separator()
                 Item("Quit Day Dial", onClick = { exitApplication() })
             }

@@ -8,7 +8,7 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation k
 
 1. **Start focus** immediately uses the remembered starting duration. Before starting, drag the minute hand on the analog clock, use the buttons beside the time, or choose **Set duration**.
 2. Use **−5 / +5** during focus or a break, even while paused. At 12 minutes of overtime, **+5** gives you five fresh minutes from now. A manual adjustment past zero is silent.
-3. **Finish focus** records the block and starts a break. **Finish break** starts another focus block. Both phases can run into overtime while you decide when to finish. **Cancel** stops the cycle.
+3. **Switch to break**, **Switch to long break**, and **Switch to focus** save the current block and start the named phase. **Finish & save** records the block and stops the timer. **Pause** freezes the clock until you choose **Resume**. **Discard** stops the timer and drops the current block. Both focus and breaks can run into overtime.
 4. Open **Journal** for a daily timeline or agenda, weekday bars, and a monthly calendar. Select a day to open its activity. Day shows a comparison with the same weekday last week. Week shows the average focus time across the previous four full weeks.
 5. In **Journal**, choose **Edit** to change recorded start and end times. Use **Add** next to the Journal views to log a past focus session. In the Home timeline, drag a completed interval to move it or drag an edge to resize it. With a mouse, the cursor shows which action will happen. Drag adjustments use one-minute increments and past times must be free of overlapping entries.
 6. Under **Settings → Focus goal**, set hours and minutes and choose **Every day**, **Weekdays**, or **Custom** days. Home and today's Journal show progress and the current streak. The current goal is applied to your saved history. Days outside the schedule are skipped, and an unfinished goal for today can be met until local midnight.
@@ -19,7 +19,7 @@ Under **Settings → Timelines**, choose a horizontal or vertical Home timeline 
 
 ## Keyboard shortcuts
 
-The macOS menu bar shows seconds during a running countdown. Paused timers, overtime, and today's idle focus total use hours and minutes. Its menu provides start, pause or resume, finish, cancel, and both time adjustments. The shortcuts work from other apps while Day Dial is running. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.
+The macOS menu bar shows seconds during a running countdown. Paused timers, overtime, and today's idle focus total use hours and minutes. Its menu provides start, pause or resume, switch, finish, discard, and both time adjustments. The shortcuts work from other apps while Day Dial is running. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.
 
 | Ctrl + Shift + | Action |
 | --- | --- |
@@ -28,8 +28,9 @@ The macOS menu bar shows seconds during a running countdown. Paused timers, over
 | B | Start a short break |
 | L | Start a long break |
 | P | Pause or resume |
-| F | Finish and continue into the next phase |
-| X | Cancel the cycle |
+| N | Save and switch to the next phase |
+| F | Finish and save the current phase |
+| X | Discard the current phase |
 | − | Subtract five minutes |
 | = | Add five minutes |
 
@@ -58,7 +59,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ## Timer, storage and alerts
 
 - The shared timer derives elapsed time from saved wall-clock timestamps and completed active time. Sleep and process restarts count towards a running block. Paused time never counts. Large manual clock adjustments can change elapsed time. Backwards changes clamp the current running segment at zero.
-- Each phase has a stable ID. Finishing a phase saves its record and starts the next in the same write. The journal counts finished phases and shows the current phase as in progress. Cancelling drops the unfinished phase. New records capture actual running segments so pauses appear as gaps and each local day receives its own elapsed time. Week starts are Mondays.
+- Each phase has a stable ID. Both finishing and switching save the phase and update the active timer in the same write. The journal counts finished phases and shows the current phase as in progress. Discarding drops the unfinished phase. New records capture actual running segments so pauses appear as gaps and each local day receives its own elapsed time. Week starts are Mondays.
 - Day Dial keeps the existing Quiet Interval storage locations and app IDs. Older focus entries preserve their saved totals and local start day. Their timelines use the outer session window because older versions did not record individual pause times. Break history begins with Day Dial 1.2.0.
 - Desktop uses an atomic local file and a process lock. The default location is under Application Support on macOS, Local AppData on Windows and the XDG data directory on Linux. Mobile uses app-private files. The browser uses local storage and grants one tab exclusive access to the journal. Clearing app data or site storage clears the journal.
 - Local alerts depend on OS permission and delivery. Android uses an inexact system alarm in the background, with a foreground check when the app is in use. iOS uses scheduled local notifications. Desktop alerts require the app to be running. On macOS, **Alert sound** controls the chime and Notification Center settings control the banner. Browser alerts use the open page and can be delayed in a backgrounded tab. A closed browser tab delivers no reminder. Compose may fetch a public fallback font when the browser lacks a glyph.

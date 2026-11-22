@@ -17,11 +17,15 @@ internal enum class TimerAction(val label: String, val key: Key, val keyLabel: S
     StartShortBreak("Start short break", Key.B, "B"),
     StartLongBreak("Start long break", Key.L, "L"),
     PauseResume("Pause or resume", Key.P, "P"),
-    Finish("Finish and continue", Key.F, "F"),
-    Cancel("Cancel the cycle", Key.X, "X"),
+    Finish("Finish & save", Key.F, "F"),
+    Cancel("Discard", Key.X, "X"),
     Subtract("Subtract five minutes", Key.Minus, "−"),
     Add("Add five minutes", Key.Equals, "="),
+    Switch("Switch phase", Key.N, "N"),
 }
+
+internal val BlockKind.switchLabel: String
+    get() = if (this == BlockKind.ShortBreak) "Switch to break" else "Switch to ${title.lowercase()}"
 
 class TimerKeyboard(val globalAvailable: Boolean, internal val registered: Int = 0) {
     internal fun localAction(event: KeyEvent, enableGlobal: Boolean): TimerAction? {
@@ -45,5 +49,6 @@ internal fun FocusController.perform(action: TimerAction) {
         TimerAction.Cancel -> block?.let { cancelPhase(it.id) }
         TimerAction.Subtract -> adjustActiveTime(add = false)
         TimerAction.Add -> adjustActiveTime(add = true)
+        TimerAction.Switch -> block?.let { finishPhase(it.id, startNext = true) }
     }
 }

@@ -46,7 +46,7 @@ class FocusControllerTest {
         f.step(50_000)
         restored.refresh()
         assertEquals("+00:05", restored.journal.value.active?.face(f.now)?.time)
-        val entry = assertNotNull(restored.finish(active.id))
+        val entry = assertNotNull(restored.finishPhase(active.id))
         assertEquals(65_000, entry.activeMillis)
         assertEquals(5_000, entry.overtimeMillis)
     }
@@ -93,10 +93,9 @@ class FocusControllerTest {
         f.step(5 * minute)
         timer.togglePause()
         f.step(15 * minute)
-        val focus = assertNotNull(timer.finish(timer.journal.value.active!!.id))
+        val focus = assertNotNull(timer.finishPhase(timer.journal.value.active!!.id, startNext = true))
         f.step(5 * minute)
         timer.finishPhase(timer.journal.value.active!!.id)
-        timer.cancelPhase(timer.journal.value.active!!.id)
         val moved = TimeSpan(start - 15 * minute, start + 15 * minute)
         assertTrue(timer.updateEntry(focus.id, focus.intention, null, "Kept", moved))
         val saved = f.launch().journal.value.entries.first()
@@ -137,27 +136,34 @@ class FocusControllerTest {
         assertFalse(timer.addFocusEntry(TimeSpan(f.now - 5 * minute, f.now), "Overlap", null, ""))
     }
 
-    @Test fun earlyFinishPersistsNotesAndIsIdempotentAfterWriteFailure() {
-        val f = Fixture()
+    @Test fun earlyFinishStopsAndSavesNoteExactlyOnceAfterWriteFailure() {
+        val f = Fixture(native = true)
         val timer = f.launch()
         timer.start(BlockKind.Focus, 25, "  Write tests  ")
         timer.saveDraft("Check recovery")
         val reopened = f.launch()
         val block = assertNotNull(reopened.journal.value.active)
         assertEquals("Check recovery", block.note)
+        val deadline = assertNotNull(f.notices.pending)
         f.step(20_000)
         f.storage.failWrite = true
-        assertNull(reopened.finish(block.id))
+        assertNull(reopened.finishPhase(block.id))
         assertEquals(block.id, reopened.journal.value.active?.id)
         assertTrue(reopened.journal.value.entries.isEmpty())
         assertNotNull(reopened.problem.value)
+        assertEquals(deadline, f.notices.pending)
         f.storage.failWrite = false
-        val entry = assertNotNull(reopened.finish(block.id))
+        val entry = assertNotNull(reopened.finishPhase(block.id))
         assertEquals("Write tests", entry.intention)
+        assertEquals("Check recovery", entry.note)
         assertEquals(20_000, entry.activeMillis)
         assertEquals(0, entry.overtimeMillis)
-        assertEquals(entry, reopened.finish(block.id))
-        assertEquals(listOf(entry), f.launch().journal.value.entries)
+        assertEquals(entry, reopened.finishPhase(block.id, startNext = true))
+        assertNull(f.notices.pending)
+        val saved = f.launch().journal.value
+        assertNull(saved.active)
+        assertEquals(listOf(entry), saved.entries)
+        assertEquals(1, saved.completedFocusBlocks)
         assertNull(reopened.problem.value)
     }
 
@@ -234,7 +240,7 @@ class FocusControllerTest {
         assertEquals("05:00", timer.journal.value.active?.face(f.now)?.time)
     }
 
-    @Test fun finishingAlternatesPhasesAndCancelStopsWithoutSavingAFocusBlock() {
+    @Test fun switchingAlternatesPhasesAndDiscardSkipsTheActiveBlock() {
         val f = Fixture()
         val timer = f.launch()
         timer.start(BlockKind.Focus, 19, "Read")
@@ -251,13 +257,13 @@ class FocusControllerTest {
             assertEquals(19 * MINUTE_MS, focus.targetMillis)
             f.step(5_000)
             timer.adjustActiveTime(add = true)
-            timer.finishPhase(focus.id)
+            timer.finishPhase(focus.id, startNext = true)
             timer.finishPhase(focus.id)
             val rest = assertNotNull(timer.journal.value.active)
             assertEquals(if (it == 3) BlockKind.LongBreak else BlockKind.ShortBreak, rest.kind)
             assertEquals(it + 1, timer.journal.value.entries.count { entry -> entry.kind == BlockKind.Focus })
             assertEquals(rest.id, f.launch().journal.value.active?.id)
-            if (it == 3) timer.cancelPhase(rest.id) else timer.finishPhase(rest.id)
+            if (it == 3) timer.cancelPhase(rest.id) else timer.finishPhase(rest.id, startNext = true)
         }
         assertNull(timer.journal.value.active)
         assertNull(f.notices.pending)
@@ -290,7 +296,7 @@ class FocusControllerTest {
         val category = timer.journal.value.categories.single()
         timer.start(BlockKind.Focus, 1, "Read", category.id)
         f.step(65_000)
-        val entry = assertNotNull(timer.finish(timer.journal.value.active!!.id))
+        val entry = assertNotNull(timer.finishPhase(timer.journal.value.active!!.id))
         val zone = TimeZone.of("America/New_York")
         val sunday = LocalDate(2025, 1, 19)
         val monday = LocalDate(2025, 1, 20)

@@ -8,7 +8,7 @@ static jobject callback;
 static NSStatusItem *statusItem;
 enum {
     OpenTimer, StartFocus, StartShortBreak, StartLongBreak, PauseResume, Finish, CancelCycle, SubtractTime, AddTime,
-    ShortcutCount, Quit = 20, ShortcutStatus = 0x1000,
+    SwitchPhase, ShortcutCount, Quit = 20, ShortcutStatus = 0x1000,
 };
 static NSMenuItem *menuItems[ShortcutCount];
 static EventHotKeyRef shortcutRefs[ShortcutCount];
@@ -55,7 +55,7 @@ static int registerShortcuts(BOOL enabled) {
     }
     const UInt32 keys[ShortcutCount] = {
         kVK_ANSI_T, kVK_ANSI_S, kVK_ANSI_B, kVK_ANSI_L, kVK_ANSI_P,
-        kVK_ANSI_F, kVK_ANSI_X, kVK_ANSI_Minus, kVK_ANSI_Equal,
+        kVK_ANSI_F, kVK_ANSI_X, kVK_ANSI_Minus, kVK_ANSI_Equal, kVK_ANSI_N,
     };
     int registered = 0;
     for (int i = 0; i < ShortcutCount; i++) {
@@ -123,8 +123,9 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_install(JNIEnv *
         menuItems[SubtractTime] = menuItem(menu, @"Subtract 5 minutes", SubtractTime);
         menuItems[AddTime] = menuItem(menu, @"Add 5 minutes", AddTime);
         menuItems[PauseResume] = menuItem(menu, @"Pause", PauseResume);
-        menuItems[Finish] = menuItem(menu, @"Finish and continue", Finish);
-        menuItems[CancelCycle] = menuItem(menu, @"Cancel cycle", CancelCycle);
+        menuItems[SwitchPhase] = menuItem(menu, @"Switch phase", SwitchPhase);
+        menuItems[Finish] = menuItem(menu, @"Finish & save", Finish);
+        menuItems[CancelCycle] = menuItem(menu, @"Discard", CancelCycle);
         [menu addItem:NSMenuItem.separatorItem];
         menuItem(menu, @"Quit Day Dial", Quit);
         statusItem.menu = menu;
@@ -132,18 +133,18 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_install(JNIEnv *
 }
 
 JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_update(
-    JNIEnv *env, jobject self, jstring title, jstring summary, jstring pause, jstring finish, jboolean running, jboolean canStart
+    JNIEnv *env, jobject self, jstring title, jstring summary, jstring pause, jstring switchPhase, jboolean running, jboolean canStart
 ) {
     NSString *label = copyString(env, title);
     NSString *description = [@"Day Dial · " stringByAppendingString:copyString(env, summary)];
     NSString *pauseTitle = copyString(env, pause);
-    NSString *finishTitle = copyString(env, finish);
+    NSString *switchTitle = copyString(env, switchPhase);
     dispatch_async(dispatch_get_main_queue(), ^{
         statusItem.button.title = label;
         statusItem.button.toolTip = description;
         [statusItem.button setAccessibilityLabel:description];
         menuItems[PauseResume].title = pauseTitle;
-        menuItems[Finish].title = finishTitle;
+        menuItems[SwitchPhase].title = switchTitle;
         for (int i = StartFocus; i <= StartLongBreak; i++) menuItems[i].enabled = canStart;
         for (int i = PauseResume; i < ShortcutCount; i++) menuItems[i].enabled = running;
     });
