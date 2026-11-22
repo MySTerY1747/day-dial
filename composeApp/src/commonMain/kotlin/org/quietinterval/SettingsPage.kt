@@ -14,7 +14,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun SettingsPage(controller: FocusController, journal: Journal, wide: Boolean, keyboard: TimerKeyboard?) {
+internal fun SettingsPage(
+    controller: FocusController, journal: Journal, wide: Boolean, keyboard: TimerKeyboard?, menuBarAvailable: Boolean,
+) {
     val current = journal.preferences
     var focus by remember(current.focusMinutes) { mutableStateOf(current.focusMinutes.toString()) }
     var short by remember(current.shortMinutes) { mutableStateOf(current.shortMinutes.toString()) }
@@ -97,6 +99,14 @@ internal fun SettingsPage(controller: FocusController, journal: Journal, wide: B
             }
             PreferenceToggle("Phase animations", "Briefly highlight the clock when a new phase begins.", current.phaseAnimations) {
                 controller.savePreferences(current.copy(phaseAnimations = it))
+            }
+        }
+        if (menuBarAvailable) {
+            Panel(Modifier.fillMaxWidth()) {
+                PanelTitle("Menu bar")
+                PreferenceToggle("Timer text", "Show the time next to the dial during an active phase.", current.showMenuBarTimerText) {
+                    controller.savePreferences(current.copy(showMenuBarTimerText = it))
+                }
             }
         }
         Panel(Modifier.fillMaxWidth().testTag("timeline-settings")) {

@@ -59,6 +59,7 @@ data class Preferences(
     val journalDayLayout: JournalDayLayout = JournalDayLayout.Timeline,
     val focusGoal: FocusGoal? = null,
     val focusPresets: List<FocusPreset> = emptyList(),
+    val showMenuBarTimerText: Boolean = true,
 ) {
     fun duration(kind: BlockKind): Int = when (kind) {
         BlockKind.Focus -> focusMinutes

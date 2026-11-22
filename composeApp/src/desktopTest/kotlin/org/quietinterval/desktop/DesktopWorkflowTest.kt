@@ -65,6 +65,20 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class DesktopWorkflowTest {
+    @Test fun theMacMenuBarTextSettingPersists() = runDesktopComposeUiTest(width = 1030, height = 740) {
+        val store = object : SnapshotStore {
+            private var snapshot: String? = null
+            override fun read() = snapshot
+            override fun write(snapshot: String) { this.snapshot = snapshot }
+        }
+        val timer = FocusController(store)
+        setContent { QuietIntervalApp(timer, menuBarAvailable = true) }
+        onNodeWithTag("settings").performClick()
+        assertTrue(timer.journal.value.preferences.showMenuBarTimerText)
+        onNodeWithContentDescription("Timer text").performScrollTo().assertIsDisplayed().performClick()
+        assertFalse(FocusController(store).journal.value.preferences.showMenuBarTimerText)
+    }
+
     @Test fun createLoadEditAndRemoveAPresetOnAPhoneSizedScreen() = runDesktopComposeUiTest(width = 320, height = 780) {
         val epoch = Instant.parse("2025-01-19T12:00:00Z").toEpochMilliseconds()
         val timer = FocusController(object : SnapshotStore {

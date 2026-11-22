@@ -6,6 +6,9 @@
 static JavaVM *vm;
 static jobject callback;
 static NSStatusItem *statusItem;
+static NSImage *idleIcon;
+static int shownDialDegrees = -1;
+static BOOL shownPaused, shownOvertime;
 enum {
     OpenTimer, StartFocus, StartShortBreak, StartLongBreak, PauseResume, Finish, CancelCycle, SubtractTime, AddTime,
     SwitchPhase, ShortcutCount, Quit = 20, ShortcutStatus = 0x1000,
@@ -101,15 +104,63 @@ static NSString *copyString(JNIEnv *env, jstring value) {
     return result;
 }
 
+static NSImage *timerDial(int degrees, BOOL paused, BOOL overtime) {
+    NSImage *image = [NSImage imageWithSize:NSMakeSize(18, 18) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        NSPoint center = NSMakePoint(NSMidX(rect), NSMidY(rect));
+        CGFloat radius = 7;
+        NSBezierPath *track = [NSBezierPath bezierPathWithOvalInRect:
+            NSMakeRect(center.x - radius, center.y - radius, 2 * radius, 2 * radius)];
+        track.lineWidth = 1.6;
+        [[NSColor.blackColor colorWithAlphaComponent:0.32] setStroke];
+        [track stroke];
+        [NSColor.blackColor setStroke];
+        if (degrees >= 360) {
+            [track stroke];
+        } else if (degrees > 0) {
+            NSBezierPath *progress = [NSBezierPath bezierPath];
+            progress.lineWidth = track.lineWidth;
+            progress.lineCapStyle = NSLineCapStyleRound;
+            [progress appendBezierPathWithArcWithCenter:center radius:radius
+                                            startAngle:90 endAngle:90 - degrees clockwise:YES];
+            [progress stroke];
+        }
+        NSBezierPath *mark = [NSBezierPath bezierPath];
+        mark.lineWidth = 1.5;
+        mark.lineCapStyle = NSLineCapStyleRound;
+        if (paused) {
+            for (int side = -1; side <= 1; side += 2) {
+                [mark moveToPoint:NSMakePoint(center.x + 1.5 * side, center.y - 2)];
+                [mark lineToPoint:NSMakePoint(center.x + 1.5 * side, center.y + 2)];
+            }
+        } else if (overtime) {
+            [mark moveToPoint:NSMakePoint(center.x - 2, center.y)];
+            [mark lineToPoint:NSMakePoint(center.x + 2, center.y)];
+            [mark moveToPoint:NSMakePoint(center.x, center.y - 2)];
+            [mark lineToPoint:NSMakePoint(center.x, center.y + 2)];
+        } else {
+            [mark moveToPoint:NSMakePoint(center.x, center.y + 3)];
+            [mark lineToPoint:center];
+            [mark lineToPoint:NSMakePoint(center.x + 2, center.y)];
+        }
+        [mark stroke];
+        return YES;
+    }];
+    image.template = YES;
+    return image;
+}
+
 JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_install(JNIEnv *env, jobject self, jobject action) {
     (*env)->GetJavaVM(env, &vm);
     callback = (*env)->NewGlobalRef(env, action);
     dispatch_async(dispatch_get_main_queue(), ^{
         delegate = [QuietMenuDelegate new];
         statusItem = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
-        NSImage *icon = [NSImage imageWithSystemSymbolName:@"timer" accessibilityDescription:@"Day Dial"];
-        icon.template = YES;
-        statusItem.button.image = icon;
+        idleIcon = [NSImage imageWithSystemSymbolName:@"timer" accessibilityDescription:@"Day Dial"];
+        idleIcon.template = YES;
+        shownDialDegrees = -1;
+        shownPaused = NO;
+        shownOvertime = NO;
+        statusItem.button.image = idleIcon;
         statusItem.button.imagePosition = NSImageLeft;
         statusItem.button.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.systemFontSize weight:NSFontWeightRegular];
         statusItem.button.toolTip = @"Day Dial focus timer";
@@ -133,7 +184,8 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_install(JNIEnv *
 }
 
 JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_update(
-    JNIEnv *env, jobject self, jstring title, jstring summary, jstring pause, jstring switchPhase, jboolean running, jboolean canStart
+    JNIEnv *env, jobject self, jstring title, jstring summary, jstring pause, jstring switchPhase, jboolean running, jboolean canStart,
+    jint dialDegrees, jboolean paused, jboolean overtime
 ) {
     NSString *label = copyString(env, title);
     NSString *description = [@"Day Dial · " stringByAppendingString:copyString(env, summary)];
@@ -141,8 +193,15 @@ JNIEXPORT void JNICALL Java_org_quietinterval_desktop_MacStatus_update(
     NSString *switchTitle = copyString(env, switchPhase);
     dispatch_async(dispatch_get_main_queue(), ^{
         statusItem.button.title = label;
+        statusItem.button.imagePosition = label.length == 0 ? NSImageOnly : NSImageLeft;
         statusItem.button.toolTip = description;
         [statusItem.button setAccessibilityLabel:description];
+        if (shownDialDegrees != dialDegrees || shownPaused != paused || shownOvertime != overtime) {
+            shownDialDegrees = dialDegrees;
+            shownPaused = paused;
+            shownOvertime = overtime;
+            statusItem.button.image = dialDegrees < 0 ? idleIcon : timerDial(dialDegrees, paused, overtime);
+        }
         menuItems[PauseResume].title = pauseTitle;
         menuItems[SwitchPhase].title = switchTitle;
         for (int i = StartFocus; i <= StartLongBreak; i++) menuItems[i].enabled = canStart;

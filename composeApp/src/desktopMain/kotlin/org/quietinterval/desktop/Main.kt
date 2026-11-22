@@ -41,7 +41,10 @@ internal object MacStatus {
     }
 
     external fun install(action: DesktopAction)
-    external fun update(title: String, summary: String, pause: String, switchPhase: String, running: Boolean, canStart: Boolean)
+    external fun update(
+        title: String, summary: String, pause: String, switchPhase: String, running: Boolean, canStart: Boolean,
+        dialDegrees: Int, paused: Boolean, overtime: Boolean,
+    )
     external fun configureShortcuts(enabled: Boolean)
     external fun activate()
     external fun reduceMotion(): Boolean
@@ -59,17 +62,6 @@ private object IntervalIcon : Painter() {
         drawLine(pale, center, center.copy(y = center.y - scale * .18f), strokeWidth = scale * .047f)
         drawLine(pale, center, center.copy(x = center.x + scale * .12f), strokeWidth = scale * .047f)
     }
-}
-
-internal fun menuBarDuration(milliseconds: Long, roundUp: Boolean = false): String {
-    val minutes = milliseconds / MINUTE_MS + if (roundUp && milliseconds % MINUTE_MS > 0) 1 else 0
-    return if (minutes < 60) "${minutes}m" else "${minutes / 60}h ${(minutes % 60).toString().padStart(2, '0')}m"
-}
-
-internal fun TimerFace.menuBarTime(isRunning: Boolean): String = when {
-    overtime -> "+${menuBarDuration(millis)}"
-    isRunning -> time
-    else -> menuBarDuration(millis, roundUp = true)
 }
 
 internal fun JRootPane.configureMacTitleBar() {
@@ -118,12 +110,6 @@ fun main() {
             val now by controller.now.collectAsState()
             val ready by controller.ready.collectAsState()
             val active = journal.active
-            val face = active?.face(now)
-            val title = when {
-                active == null || face == null -> APP_NAME
-                face.label == active.kind.title -> "${active.kind.title}  ${face.time}"
-                else -> "${active.kind.title}  ${face.time} · ${face.label}"
-            }
             val pause = if (active?.runningSince == null) "Resume" else "Pause"
             val switchPhase = active?.let { journal.nextPhase(it.kind).switchLabel } ?: TimerAction.Switch.label
             var visible by remember { mutableStateOf(true) }
@@ -150,13 +136,7 @@ fun main() {
                     val today = remember(now / MINUTE_MS) { localDay(now) }
                     remember(journal.entries, today) { menuBarDuration(journal.report(today, Period.Day).focusMillis) }
                 } else null
-                val status = face?.menuBarTime(isRunning = active.runningSince != null) ?: focusedToday.orEmpty()
-                val summary = when {
-                    focusedToday != null -> "$focusedToday focused today"
-                    active != null && face != null -> "${active.kind.title} · $status" +
-                        if (face.label != active.kind.title) " · ${face.label}" else ""
-                    else -> APP_NAME
-                }
+                val display = menuBarDisplay(active, now, focusedToday, journal.preferences.showMenuBarTimerText)
                 DisposableEffect(Unit) {
                     MacStatus.install(DesktopAction { code -> EventQueue.invokeLater { nativeAction(code) } })
                     onDispose { MacStatus.configureShortcuts(false) }
@@ -164,24 +144,35 @@ fun main() {
                 LaunchedEffect(journal.preferences.globalShortcuts, ready) {
                     MacStatus.configureShortcuts(ready && journal.preferences.globalShortcuts)
                 }
-                LaunchedEffect(status, summary, pause, switchPhase, canStart, running) {
-                    MacStatus.update(status, summary, pause, switchPhase, running, canStart)
+                LaunchedEffect(display, pause, switchPhase, canStart, running) {
+                    MacStatus.update(
+                        display.title, display.summary, pause, switchPhase, running, canStart,
+                        display.dialDegrees, display.paused, display.overtime,
+                    )
                 }
             }
-            if (traySupported) Tray(icon = IntervalIcon, state = tray, tooltip = title, onAction = show) {
-                Item("Open Day Dial", onClick = show)
-                Item("Start focus", enabled = canStart, onClick = { select(TimerAction.StartFocus) })
-                Item("Start short break", enabled = canStart, onClick = { select(TimerAction.StartShortBreak) })
-                Item("Start long break", enabled = canStart, onClick = { select(TimerAction.StartLongBreak) })
-                Separator()
-                Item("Subtract 5 minutes", enabled = running, onClick = { select(TimerAction.Subtract) })
-                Item("Add 5 minutes", enabled = running, onClick = { select(TimerAction.Add) })
-                Item(pause, enabled = running, onClick = { select(TimerAction.PauseResume) })
-                Item(switchPhase, enabled = running, onClick = { select(TimerAction.Switch) })
-                Item(TimerAction.Finish.label, enabled = running, onClick = { select(TimerAction.Finish) })
-                Item(TimerAction.Cancel.label, enabled = running, onClick = { select(TimerAction.Cancel) })
-                Separator()
-                Item("Quit Day Dial", onClick = { exitApplication() })
+            if (traySupported) {
+                val face = active?.face(now)
+                val title = when {
+                    active == null || face == null -> APP_NAME
+                    face.label == active.kind.title -> "${active.kind.title}  ${face.time}"
+                    else -> "${active.kind.title}  ${face.time} · ${face.label}"
+                }
+                Tray(icon = IntervalIcon, state = tray, tooltip = title, onAction = show) {
+                    Item("Open Day Dial", onClick = show)
+                    Item("Start focus", enabled = canStart, onClick = { select(TimerAction.StartFocus) })
+                    Item("Start short break", enabled = canStart, onClick = { select(TimerAction.StartShortBreak) })
+                    Item("Start long break", enabled = canStart, onClick = { select(TimerAction.StartLongBreak) })
+                    Separator()
+                    Item("Subtract 5 minutes", enabled = running, onClick = { select(TimerAction.Subtract) })
+                    Item("Add 5 minutes", enabled = running, onClick = { select(TimerAction.Add) })
+                    Item(pause, enabled = running, onClick = { select(TimerAction.PauseResume) })
+                    Item(switchPhase, enabled = running, onClick = { select(TimerAction.Switch) })
+                    Item(TimerAction.Finish.label, enabled = running, onClick = { select(TimerAction.Finish) })
+                    Item(TimerAction.Cancel.label, enabled = running, onClick = { select(TimerAction.Cancel) })
+                    Separator()
+                    Item("Quit Day Dial", onClick = { exitApplication() })
+                }
             }
             Window(
                 onCloseRequest = { if (mac || traySupported) visible = false else exitApplication() },
@@ -219,6 +210,7 @@ fun main() {
                     QuietIntervalApp(
                         controller, modifier = Modifier.weight(1f), timerRequest = bringToFront, keyboard = keyboard,
                         prefersReducedMotion = { mac && MacStatus.reduceMotion() },
+                        menuBarAvailable = mac,
                     )
                 }
             }

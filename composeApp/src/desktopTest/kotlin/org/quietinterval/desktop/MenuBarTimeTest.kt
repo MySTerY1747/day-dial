@@ -25,4 +25,29 @@ class MenuBarTimeTest {
             assertEquals("+2m", pausedInOvertime.face(0).menuBarTime(isRunning = false))
         }
     }
+
+    @Test fun theDialShowsProgressWithoutTextAndUsesTheAdjustedTarget() {
+        val block = Block("timer", BlockKind.Focus, 0, "1970-01-01", runningSince = 0, targetMillis = 20 * MINUTE_MS)
+        val now = 5 * MINUTE_MS
+        assertEquals(
+            MenuBarDisplay("", "Focus · 15:00", dialDegrees = 90),
+            menuBarDisplay(block, now, null, showTimerText = false),
+        )
+        val extended = block.copy(targetMillis = 25 * MINUTE_MS)
+        assertEquals(72, menuBarDisplay(extended, now, null, showTimerText = true).dialDegrees)
+        val paused = extended.copy(runningSince = null, carriedMillis = now)
+        assertEquals(
+            MenuBarDisplay("20m", "Focus · 20m · Paused", dialDegrees = 72, paused = true),
+            menuBarDisplay(paused, now + 8 * MINUTE_MS, null, showTimerText = true),
+        )
+        val overtime = block.copy(kind = BlockKind.ShortBreak, targetMillis = 0)
+        assertEquals(
+            MenuBarDisplay("+5m", "Short break · +5m · Overtime", dialDegrees = 360, overtime = true),
+            menuBarDisplay(overtime, now, null, showTimerText = true),
+        )
+        assertEquals(
+            MenuBarDisplay("1h 05m", "1h 05m focused today"),
+            menuBarDisplay(null, now, "1h 05m", showTimerText = false),
+        )
+    }
 }

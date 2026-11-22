@@ -50,6 +50,7 @@ fun QuietIntervalApp(
     timerRequest: Int = 0,
     keyboard: TimerKeyboard? = null,
     prefersReducedMotion: () -> Boolean = { false },
+    menuBarAvailable: Boolean = false,
 ) {
     val journal by controller.journal.collectAsState()
     val now by controller.now.collectAsState()
@@ -94,7 +95,7 @@ fun QuietIntervalApp(
                                             page = Page.Journal
                                         }
                                         Page.Journal -> JournalPage(controller, journal, today, now, wide)
-                                        Page.Settings -> SettingsPage(controller, journal, wide, keyboard)
+                                        Page.Settings -> SettingsPage(controller, journal, wide, keyboard, menuBarAvailable)
                                     }
                                 }
                             }
