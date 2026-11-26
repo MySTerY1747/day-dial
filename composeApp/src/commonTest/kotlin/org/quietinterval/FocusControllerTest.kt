@@ -214,6 +214,23 @@ class FocusControllerTest {
         assertEquals(23 * minute, timer.journal.value.entries.first().activeMillis)
     }
 
+    @Test fun savedSegmentsStillPreventOverlapsAfterTheClockMovesBack() {
+        val f = Fixture()
+        val timer = f.launch()
+        val start = f.now
+        assertTrue(timer.start(BlockKind.Focus))
+        f.step(10 * MINUTE_MS)
+        timer.togglePause()
+        f.step(-5 * MINUTE_MS)
+        timer.togglePause()
+        f.step(MINUTE_MS)
+        val entry = assertNotNull(timer.finishPhase(assertNotNull(timer.journal.value.active).id))
+        assertEquals(start + 6 * MINUTE_MS, entry.endedAt)
+        f.step(9 * MINUTE_MS)
+        val pastSegment = TimeSpan(start + 7 * MINUTE_MS, start + 9 * MINUTE_MS)
+        assertFalse(f.launch().addFocusEntry(pastSegment, "", null, ""))
+    }
+
     @Test fun manualFocusAffectsHistoryButDoesNotAdvanceTheTimerCycle() {
         val f = Fixture()
         val timer = f.launch()

@@ -11,8 +11,13 @@ internal val Entry.window: TimeSpan get() = TimeSpan(startedAt, endedAt)
 internal fun Journal.entryTimeError(window: TimeSpan, now: Long, except: String? = null): String? = when {
     window.millis == 0L -> "End must be later than start."
     window.until > now -> "Use an end time in the past."
-    entries.any { it.id != except && it.window.overlap(window).millis > 0 } ||
-        active?.let { TimeSpan(it.startedAt, now).overlap(window).millis > 0 } == true ->
+    entries.any { entry ->
+        entry.id != except && (entry.window.overlap(window).millis > 0 ||
+            entry.spans.orEmpty().any { it.overlap(window).millis > 0 })
+    } || active?.let { block ->
+        TimeSpan(block.startedAt, now).overlap(window).millis > 0 ||
+            block.spans(now).any { it.overlap(window).millis > 0 }
+    } == true ->
         "This time overlaps another focus or break."
     else -> null
 }
