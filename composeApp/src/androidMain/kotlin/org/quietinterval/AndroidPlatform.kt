@@ -93,6 +93,10 @@ private fun File.writeAtomically(bytes: ByteArray) {
 
 class DeadlineReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            androidFocusController(context).rearmFutureAlert()
+            return
+        }
         val id = intent.getStringExtra("id") ?: return
         val at = intent.getLongExtra("deadline", -1)
         androidFocusController(context).systemDeadline(id, at)
