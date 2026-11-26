@@ -9,6 +9,7 @@ import kotlinx.datetime.serializers.DayOfWeekSerializer
 import kotlinx.serialization.Serializable
 
 internal const val MAX_FOCUS_GOAL_HOURS = 24
+private const val MAX_FOCUS_CALENDAR_DAYS = 36_600L
 
 @Serializable
 data class FocusGoal(
@@ -39,7 +40,23 @@ internal fun FocusGoal.progress(today: LocalDate, focusOn: (LocalDate) -> Long):
     return FocusGoalProgress(focusedToday, scheduledToday, streak)
 }
 
+internal fun Iterable<Entry>.fitsFocusCalendar(): Boolean {
+    // Short spans cost one or two dates each. Bound the extra work from multi-day spans.
+    var remaining = MAX_FOCUS_CALENDAR_DAYS
+    for (entry in this) {
+        if (entry.kind != BlockKind.Focus) continue
+        for (span in entry.spans.orEmpty()) {
+            val duration = span.until - span.from
+            if (span.until < span.from || duration < 0) return false
+            remaining -= duration / (24 * 60 * MINUTE_MS)
+            if (remaining < 0) return false
+        }
+    }
+    return true
+}
+
 internal fun Iterable<Entry>.focusByDay(zone: TimeZone): Map<LocalDate, Long> = buildMap {
+    if (!this@focusByDay.fitsFocusCalendar()) return@buildMap
     fun accumulate(date: LocalDate, millis: Long) {
         if (millis > 0) put(date, (get(date) ?: 0) + millis)
     }

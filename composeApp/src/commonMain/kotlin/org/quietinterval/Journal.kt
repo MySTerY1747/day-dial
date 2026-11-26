@@ -193,6 +193,7 @@ internal fun decodeJournal(text: String?): Journal =
 internal fun Journal.currentSchema(): Journal {
     require(schemaVersion in 1..2) { "Unsupported journal version" }
     require(preferences.isValid) { "Invalid journal preferences" }
+    require(entries.fitsFocusCalendar()) { "Focus history exceeds the supported calendar range" }
     return copy(schemaVersion = 2)
 }
 

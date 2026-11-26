@@ -114,4 +114,18 @@ class JournalBackupTest {
         assertFailsWith<BackupTooLarge> { checkBackupSize(MAX_BACKUP_BYTES.toLong() + 1) }
         assertFails { byteArrayOf(0xc3.toByte()).backupText() }
     }
+
+    @Test fun oversizedFocusRangesAreRejectedBeforeCalendarExpansion() {
+        val from = Instant.parse("1900-01-01T00:00:00Z").toEpochMilliseconds()
+        val span = TimeSpan(from, now - 1)
+        val oversized = focus.copy(
+            startedAt = from, startedDay = "1900-01-01", endedAt = span.until,
+            activeMillis = span.millis, spans = listOf(span),
+        )
+        val journal = Journal(entries = listOf(oversized))
+        assertFails { decodeJournal(encodeJournal(journal)) }
+        assertFails { decodeBackup(encodeBackup(journal)) }
+        assertFalse(launch(Store()).addFocusEntry(span, "", null, ""))
+        assertTrue(journal.entries.focusByDay(TimeZone.UTC).isEmpty())
+    }
 }

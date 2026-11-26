@@ -287,6 +287,10 @@ class FocusController(
         val wasReady = readable.value
         if (!wasReady && !replaceUnreadable) return false
         if (wasReady && next == data.value) return true
+        if (next.entries !== data.value.entries && !next.entries.fitsFocusCalendar()) {
+            error.value = "The recorded focus ranges are too long to calculate daily goals."
+            return false
+        }
         val oldDeadline = pendingDeadline()
         try {
             store.write(encodeJournal(next))
