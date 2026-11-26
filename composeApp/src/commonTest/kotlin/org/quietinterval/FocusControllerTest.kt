@@ -8,10 +8,12 @@ import kotlin.time.Instant
 class FocusControllerTest {
     private class MemoryStore(var snapshot: String? = null) : SnapshotStore {
         var failWrite = false
+        var onWrite: () -> Unit = {}
         override fun read() = snapshot
         override fun write(snapshot: String) {
             check(!failWrite)
             this.snapshot = snapshot
+            onWrite()
         }
     }
 
@@ -117,6 +119,37 @@ class FocusControllerTest {
         f.step(70_000)
         assertEquals("+00:10", f.launch().journal.value.active?.face(f.now)?.time)
         assertEquals(1, f.notices.sent.size)
+    }
+
+    @Test fun aNewDeadlineThatPassesDuringASaveStillReachesTheSystem() {
+        val f = Fixture(native = true)
+        val timer = f.launch()
+        assertTrue(timer.start(BlockKind.Focus, 25))
+        val newTime = f.now + 20 * MINUTE_MS
+        f.step(20 * MINUTE_MS - 100)
+        f.storage.onWrite = { f.step(200) }
+        assertTrue(timer.adjustActiveTime(add = false))
+        f.storage.onWrite = {}
+        val deadline = assertNotNull(f.notices.pending)
+        assertEquals(newTime, deadline.atMillis)
+        repeat(2) { timer.systemDeadline(deadline.blockId, newTime) }
+        assertEquals(listOf(deadline), f.notices.sent)
+    }
+
+    @Test fun rearmingSystemAlertsRetriesOnlyFutureDeadlines() {
+        val f = Fixture(native = true)
+        val timer = f.launch()
+        assertTrue(timer.start(BlockKind.Focus, 1))
+        val deadline = assertNotNull(f.notices.pending)
+        f.notices.pending = null
+        timer.rearmFutureAlert()
+        assertEquals(deadline, f.notices.pending)
+
+        f.notices.pending = null
+        f.step(MINUTE_MS)
+        timer.rearmFutureAlert()
+        assertNull(f.notices.pending)
+        assertTrue(f.notices.sent.isEmpty())
     }
 
     @Test fun naturalBreakExpiryStillPostsAnAlertWhenItsSoundIsMuted() {

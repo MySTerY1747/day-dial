@@ -37,7 +37,10 @@ fun mainViewController(): UIViewController = ComposeUIViewController {
         val center = NSNotificationCenter.defaultCenter
         val observer = center.addObserverForName(
             UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue,
-        ) { controller.refresh() }
+        ) {
+            controller.refresh()
+            controller.rearmFutureAlert()
+        }
         onDispose { center.removeObserver(observer) }
     }
     FocusHeartbeat(controller)
@@ -79,18 +82,30 @@ private class IosAlerts : Alerts {
     private val center = UNUserNotificationCenter.currentNotificationCenter()
     private var scheduled: Deadline? = null
     private var initialized = false
+    private var scheduleRevision = 0L
     private var previewPlayer: AVAudioPlayer? = null
 
     override fun schedule(deadline: Deadline?) {
         if (initialized && scheduled == deadline) return
         initialized = true
         scheduled = deadline
+        val revision = ++scheduleRevision
         center.removePendingNotificationRequestsWithIdentifiers(listOf("quiet-interval-deadline"))
         if (deadline == null) return
-        withPermission {
-            if (scheduled != deadline) return@withPermission
-            val seconds = (deadline.atMillis - Clock.System.now().toEpochMilliseconds()) / 1_000.0
-            if (seconds > 0) add(deadline, UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(seconds.coerceAtLeast(1.0), false))
+        center.requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionSound) { granted, _ ->
+            dispatch_async(dispatch_get_main_queue()) {
+                if (revision != scheduleRevision) return@dispatch_async
+                if (!granted) {
+                    initialized = false
+                    return@dispatch_async
+                }
+                val remaining = deadline.atMillis - Clock.System.now().toEpochMilliseconds()
+                if (remaining > 0) {
+                    add(deadline, UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(
+                        (remaining / 1_000.0).coerceAtLeast(1.0), false,
+                    ))
+                } else if (remaining >= -DEADLINE_GRACE_MS) add(deadline, null)
+            }
         }
     }
 
@@ -104,12 +119,6 @@ private class IosAlerts : Alerts {
         previewPlayer?.stop()
         previewPlayer = player
         player.play()
-    }
-
-    private fun withPermission(action: () -> Unit) {
-        center.requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionSound) { granted, _ ->
-            if (granted) dispatch_async(dispatch_get_main_queue()) { action() }
-        }
     }
 
     private fun add(deadline: Deadline, trigger: UNNotificationTrigger?) {

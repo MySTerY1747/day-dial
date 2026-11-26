@@ -7,6 +7,8 @@ import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
+internal const val DEADLINE_GRACE_MS = 30_000L
+
 data class Deadline(
     val blockId: String,
     val atMillis: Long,
@@ -123,7 +125,7 @@ class FocusController(
         if (at < deadline.atMillis) return
         val canClaim = restoring || foregroundAlert || !alerts.schedulesWithSystem
         if (canClaim) {
-            val fresh = at - deadline.atMillis <= 30_000
+            val fresh = at - deadline.atMillis <= DEADLINE_GRACE_MS
             claim(deadline, deliver = !restoring && fresh)
         }
     }
@@ -132,6 +134,11 @@ class FocusController(
         val deadline = pendingDeadline() ?: return
         if (deadline.blockId != blockId || deadline.atMillis != atMillis || clock() < atMillis) return
         claim(deadline, deliver = true)
+    }
+
+    internal fun rearmFutureAlert() {
+        val deadline = pendingDeadline()?.takeIf { it.atMillis > clock() } ?: return
+        runCatching { alerts.schedule(deadline) }
     }
 
     fun togglePause() {
@@ -276,9 +283,13 @@ class FocusController(
         if (deliver) runCatching { alerts.present(deadline) }
     }
 
-    private fun synchronizeAlert() {
-        val pending = pendingDeadline()
-        runCatching { alerts.schedule(pending?.takeIf { it.atMillis > clock() }) }
+    private fun synchronizeAlert(writeStartedAt: Long? = null) {
+        val at = clock()
+        val pending = pendingDeadline()?.takeIf {
+            it.atMillis > at ||
+                (writeStartedAt != null && it.atMillis > writeStartedAt && at - it.atMillis <= DEADLINE_GRACE_MS)
+        }
+        runCatching { alerts.schedule(pending) }
     }
 
     private fun replaceBlock(block: Block): Boolean = save(data.value.copy(active = block))
@@ -292,6 +303,7 @@ class FocusController(
             return false
         }
         val oldDeadline = pendingDeadline()
+        val writeStartedAt = clock()
         try {
             store.write(encodeJournal(next))
         } catch (_: Exception) {
@@ -302,7 +314,7 @@ class FocusController(
         time.value = clock()
         error.value = null
         if (!wasReady) readable.value = true
-        if (!wasReady || oldDeadline != pendingDeadline()) synchronizeAlert()
+        if (!wasReady || oldDeadline != pendingDeadline()) synchronizeAlert(writeStartedAt)
         return true
     }
 }
