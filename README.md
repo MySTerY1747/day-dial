@@ -42,7 +42,7 @@ The macOS menu bar dial starts full and drains counterclockwise to 12 o’clock.
 
 ## Build from source
 
-Install a JDK 21 distribution and set `JAVA_HOME` to that JDK. The Gradle wrapper pins Gradle 9.5.1 and verifies its distribution checksum. See [the version catalogue](gradle/libs.versions.toml) for Kotlin 2.4.21, Compose 1.12.2, Android Gradle Plugin 9.1.1 and the dependency versions. The first build downloads the toolchain dependencies.
+Install a JDK 21 distribution and set `JAVA_HOME` to that JDK. The Gradle wrapper pins Gradle 9.9.2 and verifies its distribution checksum. See [the version catalogue](gradle/libs.versions.toml) for Kotlin 2.4.21, Compose 1.12.2, Android Gradle Plugin 9.1.1 and the dependency versions. The first build downloads the toolchain dependencies.
 
 | Target | Command or setup |
 | --- | --- |
