@@ -21,6 +21,8 @@ Under **Settings → Chimes**, choose a sound and volume separately for focus an
 
 Home defaults to a vertical timeline showing the last four hours. It grows on wide windows. Under **Settings → Timelines**, you can switch Home to horizontal and set separate time ranges for Home and Journal. The Journal's horizontal day timeline shows a full day by default. For a shorter range, use **Earlier** and **Later** to move through that day.
 
+Under **Settings → Backup**, **Export backup** saves a single JSON file with your completed focus and break sessions, notes, categories, presets and preferences. Keep the file somewhere private. Choose **Restore backup** on any Day Dial installation and select the file. Day Dial validates it and shows the session count before you confirm. Restoring replaces the local journal and settings and stops any active timer. Finish and save an active session before exporting if you want it included. Backups can be up to 64 MiB.
+
 ## Keyboard shortcuts
 
 The macOS menu bar dial starts full and drains counterclockwise to 12 o’clock. The timer text shows seconds during a running countdown. Paused timers, overtime, and today's idle focus total use hours and minutes. Turn off **Timer text** under **Settings → Menu bar** for a dial-only display during active phases. The menu provides start, pause or resume, switch, finish, discard, and both time adjustments. Shortcuts work from other apps while Day Dial is running on macOS. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.

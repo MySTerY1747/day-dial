@@ -63,6 +63,13 @@ data class Preferences(
     val focusChime: Chime = Chime(),
     val breakChime: Chime = Chime(),
 ) {
+    internal val isValid: Boolean get() =
+        BlockKind.entries.all { duration(it) in 1..MAX_MINUTES } &&
+            focusGoal?.isValid != false &&
+            focusPresets.all { it.isValid } &&
+            focusPresets.distinctBy { it.name.lowercase() }.size == focusPresets.size &&
+            focusChime.volume in 0..100 && breakChime.volume in 0..100
+
     internal fun chime(kind: BlockKind): Chime? =
         (if (kind == BlockKind.Focus) focusChime else breakChime).takeIf { sound && it.volume in 1..100 }
 
@@ -175,14 +182,16 @@ interface SnapshotStore {
     fun write(snapshot: String)
 }
 
-private val journalJson = Json { encodeDefaults = true; ignoreUnknownKeys = true }
+internal val journalJson = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
 internal fun encodeJournal(journal: Journal): String = journalJson.encodeToString(Journal.serializer(), journal)
 
-internal fun decodeJournal(text: String?): Journal {
-    val journal = text?.let { journalJson.decodeFromString<Journal>(it) } ?: Journal()
-    require(journal.schemaVersion in 1..2) { "Unsupported journal version" }
-    return journal.copy(schemaVersion = 2)
+internal fun decodeJournal(text: String?): Journal =
+    (text?.let { journalJson.decodeFromString<Journal>(it) } ?: Journal()).currentSchema()
+
+internal fun Journal.currentSchema(): Journal {
+    require(schemaVersion in 1..2) { "Unsupported journal version" }
+    return copy(schemaVersion = 2)
 }
 
 fun localDay(milliseconds: Long, zone: TimeZone = TimeZone.currentSystemDefault()): LocalDate =

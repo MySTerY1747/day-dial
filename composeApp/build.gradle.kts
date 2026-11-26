@@ -49,6 +49,7 @@ kotlin {
         named("desktopMain").dependencies { implementation(compose.desktop.currentOs) }
         named("desktopTest").dependencies { implementation(libs.compose.ui.test) }
 
+        androidMain.dependencies { implementation(libs.activity.compose) }
         wasmJsMain.dependencies { implementation(libs.kotlinx.browser) }
     }
 }

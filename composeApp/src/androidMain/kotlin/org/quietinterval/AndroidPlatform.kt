@@ -22,6 +22,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.AtomicFile
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.first
@@ -52,9 +53,12 @@ fun AndroidFocusScreen(activity: Activity) {
         }
     }
     FocusHeartbeat(controller) { activity.hasWindowFocus() }
-    QuietIntervalApp(controller, prefersReducedMotion = {
-        Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    })
+    val backupFiles = rememberAndroidBackupFiles(activity.contentResolver)
+    CompositionLocalProvider(LocalBackupFiles provides backupFiles) {
+        QuietIntervalApp(controller, prefersReducedMotion = {
+            Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        })
+    }
 }
 
 private class AndroidJournal(context: Context) : SnapshotStore {

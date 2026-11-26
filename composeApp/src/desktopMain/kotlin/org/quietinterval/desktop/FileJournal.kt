@@ -11,7 +11,8 @@ import java.nio.file.StandardOpenOption.WRITE
 
 internal class FileJournal(directory: Path) : SnapshotStore, AutoCloseable {
     private val file = directory.resolve("journal.json")
-    private val lock = FileChannel.open(Files.createDirectories(directory).resolve("journal.json.lock"), CREATE, WRITE)
+    private val lockFile = Files.createDirectories(directory).resolve("journal.json.lock")
+    private val lock = FileChannel.open(lockFile, CREATE, WRITE)
 
     init {
         try {
@@ -25,18 +26,25 @@ internal class FileJournal(directory: Path) : SnapshotStore, AutoCloseable {
     override fun read(): String? =
         if (Files.notExists(file)) null else Files.readString(file)
 
-    override fun write(snapshot: String) {
-        val temporary = Files.createTempFile(file.parent, "journal-", ".tmp")
-        try {
-            Files.writeString(temporary, snapshot)
-            FileChannel.open(temporary, WRITE).use { it.force(true) }
-            Files.move(temporary, file, ATOMIC_MOVE, REPLACE_EXISTING)
-        } finally {
-            Files.deleteIfExists(temporary)
-        }
-    }
+    override fun write(snapshot: String) = writeAtomically(file, snapshot)
+
+    fun isStorageFile(path: Path): Boolean =
+        path.parent.toRealPath() == file.parent.toRealPath() &&
+            (path.fileName.toString().equals(file.fileName.toString(), ignoreCase = true) ||
+                path.fileName.toString().equals(lockFile.fileName.toString(), ignoreCase = true))
 
     override fun close() = lock.close()
+}
+
+internal fun writeAtomically(path: Path, text: String) {
+    val temporary = Files.createTempFile(path.parent, ".day-dial-", ".tmp")
+    try {
+        Files.writeString(temporary, text)
+        FileChannel.open(temporary, WRITE).use { it.force(true) }
+        Files.move(temporary, path, ATOMIC_MOVE, REPLACE_EXISTING)
+    } finally {
+        Files.deleteIfExists(temporary)
+    }
 }
 
 internal fun journalDirectory(osName: String): Path {

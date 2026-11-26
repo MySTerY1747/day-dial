@@ -1,7 +1,9 @@
 package org.quietinterval
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.BetaInteropApi
@@ -39,7 +41,11 @@ fun mainViewController(): UIViewController = ComposeUIViewController {
         onDispose { center.removeObserver(observer) }
     }
     FocusHeartbeat(controller)
-    QuietIntervalApp(controller, prefersReducedMotion = { UIAccessibilityIsReduceMotionEnabled() })
+    val presenter = LocalUIViewController.current
+    val backupFiles = remember(presenter) { IosBackupFiles(presenter) }
+    CompositionLocalProvider(LocalBackupFiles provides backupFiles) {
+        QuietIntervalApp(controller, prefersReducedMotion = { UIAccessibilityIsReduceMotionEnabled() })
+    }
 }
 
 private object IosRuntime {

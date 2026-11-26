@@ -208,11 +208,14 @@ fun main() {
                             IntervalTheme { Box(Modifier.fillMaxSize().background(SurfaceColor)) }
                         }
                     }
-                    QuietIntervalApp(
-                        controller, modifier = Modifier.weight(1f), timerRequest = bringToFront, keyboard = keyboard,
-                        prefersReducedMotion = { mac && MacStatus.reduceMotion() },
-                        menuBarAvailable = mac,
-                    )
+                    val backupFiles = remember(window, store) { DesktopBackupFiles(window, store) }
+                    CompositionLocalProvider(LocalBackupFiles provides backupFiles) {
+                        QuietIntervalApp(
+                            controller, modifier = Modifier.weight(1f), timerRequest = bringToFront, keyboard = keyboard,
+                            prefersReducedMotion = { mac && MacStatus.reduceMotion() },
+                            menuBarAvailable = mac,
+                        )
+                    }
                 }
             }
         }

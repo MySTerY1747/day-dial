@@ -15,8 +15,14 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun SettingsPage(
-    controller: FocusController, journal: Journal, wide: Boolean, keyboard: TimerKeyboard?, menuBarAvailable: Boolean,
+    controller: FocusController, journal: Journal, wide: Boolean, keyboard: TimerKeyboard?, menuBarAvailable: Boolean, ready: Boolean,
 ) {
+    Heading("Settings", compact = !wide)
+    if (!ready) {
+        BackupSettings(controller, ready = false)
+        return
+    }
+
     val current = journal.preferences
     var focus by remember(current.focusMinutes) { mutableStateOf(current.focusMinutes.toString()) }
     var short by remember(current.shortMinutes) { mutableStateOf(current.shortMinutes.toString()) }
@@ -27,7 +33,6 @@ internal fun SettingsPage(
     val next = if (values.all { (it ?: 0) in 1..MAX_MINUTES })
         current.copy(focusMinutes = values[0]!!, shortMinutes = values[1]!!, longMinutes = values[2]!!) else null
 
-    Heading("Settings", compact = !wide)
     val timerSettings: @Composable () -> Unit = {
         Panel(Modifier.fillMaxWidth()) {
             PanelTitle("Timer defaults", "Duration in minutes")
@@ -131,7 +136,7 @@ internal fun SettingsPage(
                 controller.savePreferences(current.copy(globalShortcuts = it))
             }
         }
-        Text("Your journal is stored on this device.", color = Muted, fontSize = 13.sp)
+        BackupSettings(controller, ready = true)
     }
 
     if (adding || editing != null) {

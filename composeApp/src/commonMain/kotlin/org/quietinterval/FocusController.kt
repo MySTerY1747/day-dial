@@ -247,13 +247,16 @@ class FocusController(
         save(data.value.copy(categories = data.value.categories.map { if (it.id == id) it.copy(archived = archived) else it }))
 
     fun savePreferences(preferences: Preferences): Boolean {
-        if (BlockKind.entries.any { preferences.duration(it) !in 1..MAX_MINUTES }) return false
-        if (preferences.focusGoal?.isValid == false) return false
-        val presets = preferences.focusPresets
-        if (presets.any { !it.isValid } || presets.distinctBy { it.name.lowercase() }.size != presets.size) return false
-        if (preferences.focusChime.volume !in 0..100 || preferences.breakChime.volume !in 0..100) return false
-        return save(data.value.copy(preferences = preferences))
+        return preferences.isValid && save(data.value.copy(preferences = preferences))
     }
+
+    internal fun exportBackup(): String {
+        check(readable.value)
+        return encodeBackup(data.value)
+    }
+
+    internal fun restoreBackup(backup: Journal): Boolean =
+        save(backup, replaceUnreadable = true)
 
     internal fun previewChime(chime: Chime) {
         if (chime.volume in 1..100) runCatching { alerts.preview(chime) }
@@ -280,9 +283,10 @@ class FocusController(
 
     private fun replaceBlock(block: Block): Boolean = save(data.value.copy(active = block))
 
-    private fun save(next: Journal): Boolean {
-        if (!readable.value) return false
-        if (next == data.value) return true
+    private fun save(next: Journal, replaceUnreadable: Boolean = false): Boolean {
+        val wasReady = readable.value
+        if (!wasReady && !replaceUnreadable) return false
+        if (wasReady && next == data.value) return true
         val oldDeadline = pendingDeadline()
         try {
             store.write(encodeJournal(next))
@@ -293,7 +297,8 @@ class FocusController(
         data.value = next
         time.value = clock()
         error.value = null
-        if (oldDeadline != pendingDeadline()) synchronizeAlert()
+        if (!wasReady) readable.value = true
+        if (!wasReady || oldDeadline != pendingDeadline()) synchronizeAlert()
         return true
     }
 }

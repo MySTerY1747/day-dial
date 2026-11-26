@@ -90,12 +90,12 @@ fun QuietIntervalApp(
                                             if (!ready) TextButton(onClick = controller::load) { Text("Retry") }
                                         }
                                     }
-                                    if (ready) when (page) {
+                                    if (ready || page == Page.Settings) when (page) {
                                         Page.Timer -> TimerPage(controller, journal, now, today, wide, viewportHeight, prefersReducedMotion) {
                                             page = Page.Journal
                                         }
                                         Page.Journal -> JournalPage(controller, journal, today, now, wide)
-                                        Page.Settings -> SettingsPage(controller, journal, wide, keyboard, menuBarAvailable)
+                                        Page.Settings -> SettingsPage(controller, journal, wide, keyboard, menuBarAvailable, ready)
                                     }
                                 }
                             }

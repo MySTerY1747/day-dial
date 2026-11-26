@@ -47,7 +47,7 @@ fun main() {
             ComposeViewport(root) {
                 SideEffect { startup.hidden = true }
                 FocusHeartbeat(controller)
-                CompositionLocalProvider(LocalInlineEditors provides true) {
+                CompositionLocalProvider(LocalInlineEditors provides true, LocalBackupFiles provides BrowserBackupFiles) {
                     QuietIntervalApp(controller, prefersReducedMotion = { window.matchMedia("(prefers-reduced-motion: reduce)").matches })
                 }
             }
