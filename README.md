@@ -23,7 +23,7 @@ Home defaults to a vertical timeline showing the last four hours. It grows on wi
 
 ## Keyboard shortcuts
 
-The macOS menu bar dial fills as an active phase approaches its target. It shows seconds during a running countdown. Paused timers, overtime, and today's idle focus total use hours and minutes. Turn off **Timer text** under **Settings → Menu bar** for a dial-only display during active phases. The menu provides start, pause or resume, switch, finish, discard, and both time adjustments. Shortcuts work from other apps while Day Dial is running on macOS. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.
+The macOS menu bar dial starts full and drains counterclockwise to 12 o’clock. The timer text shows seconds during a running countdown. Paused timers, overtime, and today's idle focus total use hours and minutes. Turn off **Timer text** under **Settings → Menu bar** for a dial-only display during active phases. The menu provides start, pause or resume, switch, finish, discard, and both time adjustments. Shortcuts work from other apps while Day Dial is running on macOS. Turn them off under **Settings → Keyboard shortcuts**. Windows and Linux have the same key combinations while the app has focus.
 
 | Ctrl + Shift + | Action |
 | --- | --- |

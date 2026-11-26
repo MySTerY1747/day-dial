@@ -37,7 +37,7 @@ internal fun menuBarDisplay(active: Block?, now: Long, focusedToday: String?, sh
     return MenuBarDisplay(
         title = if (showTimerText) time else "",
         summary = summary,
-        dialDegrees = (face.progress * 60).toInt().coerceIn(0, 60) * 6,
+        dialDegrees = if (face.overtime) 0 else 360 - (face.progress * 60).toInt().coerceIn(0, 59) * 6,
         paused = paused,
         overtime = face.overtime,
     )
