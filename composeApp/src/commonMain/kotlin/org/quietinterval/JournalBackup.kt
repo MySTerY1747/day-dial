@@ -33,7 +33,7 @@ internal fun decodeBackup(text: String): Journal {
     val backup = journalJson.decodeFromString<Backup<JsonObject>>(text.removePrefix("\uFEFF"))
     require(backup.format == BACKUP_FORMAT && backup.journal.keys.containsAll(requiredJournalFields))
     val journal = journalJson.decodeFromJsonElement<Journal>(backup.journal).currentSchema()
-    require(journal.active == null && journal.completedFocusBlocks >= 0 && journal.preferences.isValid)
+    require(journal.active == null && journal.completedFocusBlocks >= 0)
     require(journal.categories.all { it.id.isNotBlank() && it.name.isNotBlank() })
     require(journal.categories.distinctBy { it.id }.size == journal.categories.size)
     require(journal.entries.distinctBy { it.id }.size == journal.entries.size)

@@ -423,4 +423,15 @@ class FocusControllerTest {
         timer.load()
         assertTrue(timer.ready.value)
     }
+
+    @Test fun unrelatedJsonAndInvalidPreferencesNeverOpenAsAnEditableJournal() {
+        for (text in listOf("{}", encodeBackup(Journal()), """{"schemaVersion":2,"preferences":{"focusMinutes":0}}""")) {
+            val store = MemoryStore(text)
+            val timer = FocusController(store)
+            assertFalse(timer.ready.value)
+            assertFalse(timer.start(BlockKind.Focus))
+            assertEquals(text, store.snapshot)
+        }
+        assertTrue(FocusController(MemoryStore("""{"schemaVersion":1}""")).ready.value)
+    }
 }

@@ -3,6 +3,7 @@ package org.quietinterval
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Required
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -155,7 +156,7 @@ data class FocusSetup(val intention: String = "", val categoryId: String? = null
 
 @Serializable
 data class Journal(
-    val schemaVersion: Int = 2,
+    @Required val schemaVersion: Int = 2,
     val active: Block? = null,
     val entries: List<Entry> = emptyList(),
     val categories: List<Category> = emptyList(),
@@ -191,6 +192,7 @@ internal fun decodeJournal(text: String?): Journal =
 
 internal fun Journal.currentSchema(): Journal {
     require(schemaVersion in 1..2) { "Unsupported journal version" }
+    require(preferences.isValid) { "Invalid journal preferences" }
     return copy(schemaVersion = 2)
 }
 
