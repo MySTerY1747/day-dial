@@ -28,6 +28,9 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.io.FileNotFoundException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 private var sharedController: FocusController? = null
 private const val ANDROID_CHIME_PLAYBACK_MS = CHIME_DURATION_MS + 350L
@@ -71,17 +74,20 @@ private class AndroidJournal(context: Context) : SnapshotStore {
         null
     }
 
-    override fun write(snapshot: String) = file.writeAtomically(snapshot.encodeToByteArray())
+    override fun write(snapshot: String) = file.baseFile.writeAtomically(snapshot.encodeToByteArray())
 }
 
-private fun AtomicFile.writeAtomically(bytes: ByteArray) {
-    val output = startWrite()
+private fun File.writeAtomically(bytes: ByteArray) {
+    val destination = toPath()
+    val temporary = Files.createTempFile(destination.parent, ".day-dial-", ".tmp")
     try {
-        output.write(bytes)
-        finishWrite(output)
-    } catch (error: Exception) {
-        failWrite(output)
-        throw error
+        temporary.toFile().outputStream().use { output ->
+            output.write(bytes)
+            output.fd.sync()
+        }
+        Files.move(temporary, destination, ATOMIC_MOVE, REPLACE_EXISTING)
+    } finally {
+        Files.deleteIfExists(temporary)
     }
 }
 
@@ -163,7 +169,7 @@ private object AndroidChimes {
         val file = timerChimeFile(context, focus)
         val folder = checkNotNull(file.parentFile)
         check(folder.isDirectory || folder.mkdirs())
-        AtomicFile(file).writeAtomically(chime.wave())
+        file.writeAtomically(chime.wave())
         return Uri.Builder().scheme(ContentResolver.SCHEME_CONTENT).authority("${context.packageName}.timer-chimes")
             .appendPath(file.name).build()
     }
