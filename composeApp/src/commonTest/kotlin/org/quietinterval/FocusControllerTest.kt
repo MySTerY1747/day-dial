@@ -264,7 +264,7 @@ class FocusControllerTest {
         assertFalse(f.launch().addFocusEntry(pastSegment, "", null, ""))
     }
 
-    @Test fun manualFocusAffectsHistoryButDoesNotAdvanceTheTimerCycle() {
+    @Test fun manualFocusAddsValidatedHistoryWithoutStartingTheTimer() {
         val f = Fixture()
         val timer = f.launch()
         val minute = MINUTE_MS
@@ -273,7 +273,6 @@ class FocusControllerTest {
         assertFalse(timer.addFocusEntry(window, "Duplicate", null, ""))
         assertFalse(timer.addFocusEntry(TimeSpan(f.now, f.now + minute), "Future", null, ""))
         val journal = f.launch().journal.value
-        assertEquals(0, journal.completedFocusBlocks)
         assertNull(journal.active)
         assertEquals("", journal.focusSetup().intention)
         val entry = journal.entries.single()
@@ -313,7 +312,6 @@ class FocusControllerTest {
         val saved = f.launch().journal.value
         assertNull(saved.active)
         assertEquals(listOf(entry), saved.entries)
-        assertEquals(1, saved.completedFocusBlocks)
         assertNull(reopened.problem.value)
     }
 
@@ -392,12 +390,11 @@ class FocusControllerTest {
 
     @Test fun switchingAlternatesPhasesAndDiscardSkipsTheActiveBlock() {
         val f = Fixture()
-        val timer = f.launch()
+        var timer = f.launch()
         timer.start(BlockKind.Focus, 19, "Read")
         val cancelled = assertNotNull(timer.journal.value.active)
         timer.cancelPhase(cancelled.id)
         assertNull(timer.journal.value.active)
-        assertEquals(0, timer.journal.value.completedFocusBlocks)
 
         timer.start(BlockKind.Focus)
         repeat(4) {
@@ -412,12 +409,66 @@ class FocusControllerTest {
             val rest = assertNotNull(timer.journal.value.active)
             assertEquals(if (it == 3) BlockKind.LongBreak else BlockKind.ShortBreak, rest.kind)
             assertEquals(it + 1, timer.journal.value.entries.count { entry -> entry.kind == BlockKind.Focus })
-            assertEquals(rest.id, f.launch().journal.value.active?.id)
-            if (it == 3) timer.cancelPhase(rest.id) else timer.finishPhase(rest.id, startNext = true)
+            timer = f.launch()
+            assertEquals(rest.id, timer.journal.value.active?.id)
+            assertNotNull(timer.finishPhase(rest.id, startNext = true))
         }
+        val focus = assertNotNull(timer.journal.value.active)
+        assertEquals(BlockKind.ShortBreak, focus.nextPhase())
+        timer.cancelPhase(focus.id)
         assertNull(timer.journal.value.active)
         assertNull(f.notices.pending)
-        assertEquals(7, timer.journal.value.entries.size)
+        assertEquals(8, timer.journal.value.entries.size)
+    }
+
+    @Test fun stoppingTheTimerResetsTheBreakCycle() {
+        for (discard in listOf(false, true)) {
+            val f = Fixture()
+            val timer = f.launch()
+            assertTrue(timer.start(BlockKind.Focus))
+            repeat(3) { index ->
+                f.step(MINUTE_MS)
+                assertNotNull(timer.finishPhase(assertNotNull(timer.journal.value.active).id, startNext = true))
+                assertEquals(BlockKind.ShortBreak, timer.journal.value.active?.kind)
+                if (index < 2) {
+                    f.step(MINUTE_MS)
+                    assertNotNull(timer.finishPhase(assertNotNull(timer.journal.value.active).id, startNext = true))
+                }
+            }
+            f.step(MINUTE_MS)
+            val rest = assertNotNull(timer.journal.value.active)
+            if (discard) timer.cancelPhase(rest.id) else assertNotNull(timer.finishPhase(rest.id))
+            assertNull(timer.journal.value.active)
+
+            // Cover both a fresh start on the same day and one on the next day.
+            if (!discard) f.step(24 * 60 * MINUTE_MS)
+            val reopened = f.launch()
+            assertTrue(reopened.start(BlockKind.Focus))
+            f.step(MINUTE_MS)
+            assertNotNull(reopened.finishPhase(assertNotNull(reopened.journal.value.active).id, startNext = true))
+            assertEquals(BlockKind.ShortBreak, reopened.journal.value.active?.kind)
+        }
+    }
+
+    @Test fun switchingFromAnOvernightBreakStartsAFreshCycleAtLocalMidnight() {
+        val f = Fixture(initialTime = "2025-01-19T07:50:00Z")
+        val timer = f.launch(zone = "America/Los_Angeles")
+        assertTrue(timer.start(BlockKind.Focus))
+        repeat(5) {
+            f.step(MINUTE_MS)
+            assertNotNull(timer.finishPhase(assertNotNull(timer.journal.value.active).id, startNext = true))
+        }
+        val rest = assertNotNull(timer.journal.value.active)
+        assertEquals(BlockKind.ShortBreak, rest.kind)
+        assertEquals("2025-01-18", rest.startedDay)
+        f.step(5 * MINUTE_MS)
+
+        assertNotNull(timer.finishPhase(rest.id, startNext = true))
+        val focus = assertNotNull(timer.journal.value.active)
+        assertEquals("2025-01-19", focus.startedDay)
+        f.step(MINUTE_MS)
+        assertNotNull(timer.finishPhase(focus.id, startNext = true))
+        assertEquals(BlockKind.ShortBreak, timer.journal.value.active?.kind)
     }
 
     @Test fun preUpgradeJournalKeepsTimingPreferencesAndCanStartWithLastIntention() {
@@ -425,6 +476,7 @@ class FocusControllerTest {
           "schemaVersion":1,
           "preferences":{"focusMinutes":19,"shortMinutes":7,"longMinutes":22,"breathe":true,"sound":false},
           "suggestedBreak":"ShortBreak",
+          "completedFocusBlocks":3,
           "entries":[
             {"id":"legacy","startedAt":1000,"startedDay":"1970-01-01","endedAt":17000,"focusedMillis":16000,
              "overtimeMillis":0,"intention":"Write by hand","categoryId":null,"note":"Keep me"}
@@ -437,6 +489,7 @@ class FocusControllerTest {
         assertEquals("Write by hand", timer.journal.value.active?.intention)
         assertEquals(19 * MINUTE_MS, timer.journal.value.active?.targetMillis)
         assertFalse(timer.journal.value.preferences.sound)
+        assertEquals(BlockKind.ShortBreak, timer.journal.value.active?.nextPhase())
     }
 
     @Test fun analyticsUseLocalStartDateAndChangeAfterEditsAndDeletion() {

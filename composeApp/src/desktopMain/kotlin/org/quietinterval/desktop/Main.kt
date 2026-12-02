@@ -112,7 +112,7 @@ fun main() {
             val ready by controller.ready.collectAsState()
             val active = journal.active
             val pause = if (active?.runningSince == null) "Resume" else "Pause"
-            val switchPhase = active?.let { journal.nextPhase(it.kind).switchLabel } ?: TimerAction.Switch.label
+            val switchPhase = active?.nextPhase()?.switchLabel ?: TimerAction.Switch.label
             var visible by remember { mutableStateOf(true) }
             var bringToFront by remember { mutableStateOf(0) }
             var registrations by remember { mutableStateOf(0) }

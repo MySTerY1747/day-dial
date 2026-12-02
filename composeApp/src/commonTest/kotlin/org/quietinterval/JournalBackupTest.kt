@@ -17,7 +17,7 @@ class JournalBackupTest {
         listOf(TimeSpan(now - 30_000, now - 25_000), TimeSpan(now - 20_000, now - 15_000)),
     )
     private val saved = Journal(
-        entries = listOf(focus, rest), categories = listOf(category), completedFocusBlocks = 3,
+        entries = listOf(focus, rest), categories = listOf(category),
         lastFocus = FocusSetup("Write"),
         preferences = Preferences(
             clockStyle = ClockStyle.Digital, focusPresets = listOf(FocusPreset("Long work", 45, 10, 25)),

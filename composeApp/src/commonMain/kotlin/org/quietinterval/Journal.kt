@@ -112,7 +112,14 @@ data class Block(
     val note: String = "",
     val announced: Boolean = false,
     val pastSpans: List<TimeSpan> = emptyList(),
+    val completedFocusInCycle: Int = 0,
 ) {
+    internal fun nextPhase(): BlockKind = when {
+        kind != BlockKind.Focus -> BlockKind.Focus
+        completedFocusInCycle == 3 -> BlockKind.LongBreak
+        else -> BlockKind.ShortBreak
+    }
+
     fun elapsed(now: Long): Long =
         carriedMillis + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0)
 
@@ -161,7 +168,6 @@ data class Journal(
     val entries: List<Entry> = emptyList(),
     val categories: List<Category> = emptyList(),
     val preferences: Preferences = Preferences(),
-    val completedFocusBlocks: Int = 0,
     val lastFocus: FocusSetup? = null,
 ) {
     fun categoryName(id: String?): String =
@@ -170,12 +176,6 @@ data class Journal(
     fun focusSetup(): FocusSetup =
         lastFocus ?: active?.takeIf { it.kind == BlockKind.Focus }?.let { FocusSetup(it.intention, it.categoryId) }
         ?: entries.lastOrNull { it.kind == BlockKind.Focus }?.let { FocusSetup(it.intention, it.categoryId) } ?: FocusSetup()
-
-    fun nextPhase(from: BlockKind): BlockKind = when {
-        from != BlockKind.Focus -> BlockKind.Focus
-        (completedFocusBlocks + 1) % 4 == 0 -> BlockKind.LongBreak
-        else -> BlockKind.ShortBreak
-    }
 }
 
 interface SnapshotStore {
@@ -193,6 +193,7 @@ internal fun decodeJournal(text: String?): Journal =
 internal fun Journal.currentSchema(): Journal {
     require(schemaVersion in 1..2) { "Unsupported journal version" }
     require(preferences.isValid) { "Invalid journal preferences" }
+    require(active == null || active.completedFocusInCycle in 0..3) { "Invalid focus cycle progress" }
     require(entries.fitsFocusCalendar()) { "Focus history exceeds the supported calendar range" }
     return copy(schemaVersion = 2)
 }

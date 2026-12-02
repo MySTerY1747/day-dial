@@ -252,7 +252,7 @@ internal fun TimerPage(
                         )
                     } else {
                         val actionPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                        val next = journal.nextPhase(active.kind)
+                        val next = active.nextPhase()
                         Column(
                             Modifier.widthIn(max = 366.dp).fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(4.dp),

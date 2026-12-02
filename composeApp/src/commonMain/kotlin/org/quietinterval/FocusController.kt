@@ -193,13 +193,18 @@ class FocusController(
         val setup = if (block.kind == BlockKind.Focus) FocusSetup(block.intention.trim(), block.categoryId)
             else validSetup(previousSetup.intention, previousSetup.categoryId)
         val nextBlock = if (startNext) {
-            val kind = current.nextPhase(block.kind)
-            newBlock(kind, ended, current.preferences.duration(kind), setup)
+            val kind = block.nextPhase()
+            val next = newBlock(kind, ended, current.preferences.duration(kind), setup)
+            val completedFocus = when {
+                kind == BlockKind.LongBreak || next.startedDay != block.startedDay -> 0
+                block.kind == BlockKind.Focus -> block.completedFocusInCycle + 1
+                else -> block.completedFocusInCycle
+            }
+            next.copy(completedFocusInCycle = completedFocus)
         } else null
         val next = current.copy(
             active = nextBlock,
             entries = current.entries + entry,
-            completedFocusBlocks = current.completedFocusBlocks + if (block.kind == BlockKind.Focus) 1 else 0,
             lastFocus = setup,
         )
         return if (save(next)) entry else null
