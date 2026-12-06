@@ -62,7 +62,7 @@ internal fun TimerPage(
 
     val controls: @Composable ColumnScope.() -> Unit = {
         if (active == null) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 BlockKind.entries.forEach { option ->
                     TagButton(option.title, option == selected, {
                         selected = option
@@ -254,7 +254,7 @@ internal fun TimerPage(
                         val next = active.nextPhase()
                         Column(
                             Modifier.widthIn(max = 366.dp).fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),

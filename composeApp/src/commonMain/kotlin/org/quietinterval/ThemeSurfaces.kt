@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
@@ -81,15 +82,29 @@ internal fun ThemeFinish.brush(base: Color): Brush = when (this) {
     else -> Brush.verticalGradient(listOf(base, base))
 }
 
-internal fun Modifier.componentFill(finish: ThemeFinish, base: Color): Modifier =
-    if (finish.hasHighlight) background(finish.brush(base)) else background(base)
+internal fun aeroGlass(base: Color): Brush = Brush.verticalGradient(
+    0f to lerp(base, Color.White, .76f).copy(alpha = .82f),
+    .42f to lerp(base, Color.White, .36f).copy(alpha = .60f),
+    .44f to base.copy(alpha = .42f),
+    1f to lerp(base, Color(0xFF45B6E2), .22f).copy(alpha = .61f),
+)
+
+@Composable
+internal fun Modifier.componentFill(finish: ThemeFinish, base: Color): Modifier = when {
+    finish == ThemeFinish.Glossy && LocalBuiltinTheme.current == BuiltinTheme.Aero && base.luminance() > .40f ->
+        background(aeroGlass(base))
+    finish.hasHighlight -> background(finish.brush(base))
+    else -> background(base)
+}
 
 @Composable
 internal fun Modifier.themedPanel(timerTint: Color? = null, edge: Color = Line): Modifier {
     val components = LocalThemeComponents.current
     val finish = components.panelFinish
     val shape = CardShape
-    val panel = if (finish == ThemeFinish.Raised || finish.hasHighlight) shadow(
+    val panel = if (LocalBuiltinTheme.current != BuiltinTheme.Aero &&
+        (finish == ThemeFinish.Raised || finish.hasHighlight)
+    ) shadow(
         elevation = if (finish == ThemeFinish.Raised) 5.dp else 3.dp,
         shape = shape, clip = false,
     ) else this

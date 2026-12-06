@@ -32,6 +32,7 @@ import kotlin.math.sin
 internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondHand: Boolean, onDurationChange: ((Int) -> Unit)?) {
     val components = LocalThemeComponents.current
     val finish = components.dialFinish
+    val aero = LocalBuiltinTheme.current == BuiltinTheme.Aero
     val faceColor = SurfaceColor
     val ink = Ink
     val quietInk = Muted
@@ -86,6 +87,7 @@ internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondH
                 fun point(turns: Double, length: Float): Offset = center + dialPoint(turns, radius * length)
                 val dialColor = lerp(faceColor, tint, .43f)
                 val faceBrush = when {
+                    aero && finish == ThemeFinish.Glossy -> aeroGlass(dialColor)
                     finish == ThemeFinish.Standard -> Brush.linearGradient(listOf(faceColor, dialColor))
                     else -> finish.brush(dialColor)
                 }

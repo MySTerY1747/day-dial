@@ -177,7 +177,7 @@ private fun Navigation(page: Page, vertical: Boolean, select: (Page) -> Unit) {
                 containerColor = if (gloss) Color.Transparent else fill,
                 contentColor = paint.ink ?: if (chosen) MaterialTheme.colorScheme.onPrimaryContainer else Muted,
             ),
-            shape = shape, contentPadding = PaddingValues(horizontal = if (vertical || !custom) 12.dp else 3.dp, vertical = if (custom) 8.dp else 0.dp),
+            shape = shape, contentPadding = PaddingValues(horizontal = if (vertical || !custom) 12.dp else 6.dp, vertical = if (custom) 8.dp else 0.dp),
         ) {
             if (navigation.selection == NavSelection.Bar) {
                 Box(Modifier.width(3.dp).height(20.dp).clip(CircleShape).background(if (chosen) Accent else Color.Transparent))

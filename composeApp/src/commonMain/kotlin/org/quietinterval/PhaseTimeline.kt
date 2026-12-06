@@ -61,13 +61,15 @@ internal fun TodayOverview(
         }
         val action: @Composable () -> Unit = { OverviewAction(style, openJournal) }
         if (style.header == OverviewHeader.Stacked) {
-            Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 title()
                 action()
                 HorizontalDivider(color = Line)
             }
         } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) { title() }
                 action()
             }
@@ -110,7 +112,7 @@ private fun OverviewAction(style: OverviewStyle, openJournal: () -> Unit) {
     val paint = style.action.paint()
     val shape = style.action.shapeOr(MaterialTheme.shapes.extraLarge)
     TextButton(
-        onClick = openJournal, modifier = paint.border(shape),
+        onClick = openJournal, modifier = Modifier.heightIn(min = 44.dp).then(paint.border(shape)),
         shape = shape, interactionSource = paint.source,
         colors = ButtonDefaults.textButtonColors(containerColor = paint.fill ?: Color.Transparent, contentColor = paint.ink ?: Accent),
     ) {
@@ -136,15 +138,24 @@ internal fun PhaseTotal(
         }
     }
     val duration: @Composable (Modifier) -> Unit = { textModifier ->
-        Text(
-            focusTime(millis), modifier = textModifier, color = Ink,
-            textAlign = if (compact) TextAlign.End else TextAlign.Start, style = typography.bodyLarge.copy(
-                fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
-            ).withTheme(overview.duration),
-            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp,
-                maxFontSize = (overview.duration?.size ?: if (compact) 19 else 27).coerceAtLeast(11).sp, stepSize = 1.sp),
-        )
+        BoxWithConstraints(textModifier) {
+            val text = focusTime(millis)
+            val preferredSize = overview.duration?.size ?: if (compact) 19 else 27
+            val widthLimit = (maxWidth.value / (text.length * .68f)).toInt().coerceAtLeast(11)
+            Text(
+                text, modifier = Modifier.fillMaxWidth(), color = Ink,
+                textAlign = when {
+                    compact -> TextAlign.End
+                    tiles -> TextAlign.Center
+                    else -> TextAlign.Start
+                },
+                style = typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+                    .withTheme(overview.duration),
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp,
+                    maxFontSize = minOf(preferredSize, widthLimit).coerceAtLeast(11).sp, stepSize = 1.sp),
+            )
+        }
     }
     val container = modifier.clip(shape).componentFill(overview.tileFinish, tint)
         .padding(horizontal = 10.dp, vertical = if (compact) 7.dp else 12.dp)
