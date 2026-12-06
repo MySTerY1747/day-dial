@@ -94,6 +94,13 @@ class ThemeSettingsTest {
         assertFails { decodeTheme(json.replace("segments", "width", ignoreCase = true)) }
     }
 
+    @Test fun bundledThemesUseDistinctComponentStyles() {
+        val styles = BuiltinTheme.entries.map { ThemeSettings(it.id).resolveComponents() }
+        assertEquals(ThemeComponents(), styles.first())
+        assertEquals(BuiltinTheme.entries.size, styles.distinct().size)
+        assertTrue(styles.all { it.isValid })
+    }
+
     @Test fun bundledThemesKeepTextAndPhaseLabelsReadable() {
         for (theme in BuiltinTheme.entries.filterNot { it == BuiltinTheme.System }) {
             val palette = themeColors(ThemeSettings(theme.id), darkSystem = false)

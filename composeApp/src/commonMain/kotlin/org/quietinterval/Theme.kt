@@ -189,7 +189,7 @@ private val GlassColors = Light.copy(
 )
 
 private val AeroColors = Light.copy(
-    primary = Color(0xFF075890),
+    primary = Color(0xFF06497D),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFC6F1FF),
     onPrimaryContainer = Color(0xFF073852),

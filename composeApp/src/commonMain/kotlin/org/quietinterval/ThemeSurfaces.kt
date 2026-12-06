@@ -70,22 +70,6 @@ internal fun Modifier.navigationSurface(): Modifier = when (LocalBuiltinTheme.cu
     else -> background(SurfaceColor)
 }
 
-@Composable
-private fun Modifier.panelSurface(): Modifier = when (LocalBuiltinTheme.current) {
-    BuiltinTheme.Aero -> background(Brush.verticalGradient(
-        0f to Color.White, .09f to Color(0xFFF0FCFF), 1f to Color(0xFFDDF7FA),
-    ))
-    else -> background(SurfaceColor)
-}
-
-@Composable
-private fun standardTimerSurface(tint: Color): Brush = when (LocalBuiltinTheme.current) {
-    BuiltinTheme.Aero -> Brush.verticalGradient(
-        0f to Color.White, .10f to Color(0xFFEFFBFF), .48f to tint, .49f to SurfaceColor, 1f to Color(0xFFDAF7FA),
-    )
-    else -> Brush.linearGradient(listOf(tint, SurfaceColor, SurfaceColor))
-}
-
 internal val ThemeFinish.hasHighlight: Boolean get() = this == ThemeFinish.Glass || this == ThemeFinish.Glossy
 
 internal fun ThemeFinish.brush(base: Color): Brush = when (this) {
@@ -111,8 +95,10 @@ internal fun Modifier.themedPanel(timerTint: Color? = null, edge: Color = Line):
     ) else this
     val clipped = panel.clip(shape)
     val filled = when {
-        finish == ThemeFinish.Standard && timerTint != null -> clipped.background(standardTimerSurface(timerTint))
-        finish == ThemeFinish.Standard -> clipped.panelSurface()
+        finish == ThemeFinish.Standard && timerTint != null ->
+            clipped.background(Brush.linearGradient(listOf(timerTint, SurfaceColor, SurfaceColor)))
+        finish == ThemeFinish.Standard -> clipped.background(SurfaceColor)
+        finish == ThemeFinish.Glossy -> clipped.componentFill(finish, lerp(SurfaceColor, timerTint ?: AccentTint, .46f))
         else -> clipped.componentFill(finish, timerTint?.let { lerp(SurfaceColor, it, .35f) } ?: SurfaceColor)
     }
     return if (components.panelBorder == 0) filled else filled.border(components.panelBorder.dp, edge, shape)

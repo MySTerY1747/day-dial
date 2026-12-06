@@ -48,5 +48,37 @@ data class ThemeComponents(
 
 internal val LocalThemeComponents = staticCompositionLocalOf { ThemeComponents() }
 
-internal fun ThemeSettings.resolveComponents(): ThemeComponents =
-    imported.firstOrNull { it.id == activeId }?.definition?.components ?: ThemeComponents()
+internal fun ThemeSettings.resolveComponents(): ThemeComponents {
+    val id = activeId
+    return when (id) {
+        BuiltinTheme.Nord.id -> NordComponents
+        BuiltinTheme.Adwaita.id -> AdwaitaComponents
+        BuiltinTheme.LiquidGlass.id -> GlassComponents
+        BuiltinTheme.Aero.id -> AeroComponents
+        else -> imported.firstOrNull { it.id == id }?.definition?.components ?: ThemeComponents()
+    }
+}
+
+private val NordComponents = ThemeComponents(
+    panelRadius = 8, controlRadius = 5, chipRadius = 5,
+    panelFinish = ThemeFinish.Matte, buttonFinish = ThemeFinish.Matte, dialFinish = ThemeFinish.Matte,
+    dialMarks = DialMarks.Indices, progressHeight = 5, progressSegments = 12,
+)
+
+private val AdwaitaComponents = ThemeComponents(
+    panelRadius = 15, controlRadius = 9, chipRadius = 8,
+    panelFinish = ThemeFinish.Raised, buttonFinish = ThemeFinish.Raised, dialFinish = ThemeFinish.Matte,
+    progressHeight = 5,
+)
+
+private val GlassComponents = ThemeComponents(
+    panelRadius = 30, controlRadius = 23,
+    panelFinish = ThemeFinish.Glass, buttonFinish = ThemeFinish.Glass, dialFinish = ThemeFinish.Glass,
+    dialMarks = DialMarks.Indices, showDialNumerals = false, progressHeight = 4,
+)
+
+private val AeroComponents = ThemeComponents(
+    panelRadius = 28, controlRadius = 23, panelBorder = 2,
+    panelFinish = ThemeFinish.Glossy, buttonFinish = ThemeFinish.Glossy, dialFinish = ThemeFinish.Glossy,
+    dialMarks = DialMarks.Dots, progressHeight = 10, progressSegments = 8,
+)
