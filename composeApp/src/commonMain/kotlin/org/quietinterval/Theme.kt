@@ -107,8 +107,11 @@ internal fun IntervalTheme(settings: ThemeSettings = ThemeSettings(), content: @
     val builtin = remember(settings) { BuiltinTheme.entries.firstOrNull { it.id == settings.activeId } ?: BuiltinTheme.System }
     val components = remember(settings) { settings.resolveComponents() }
     val shapes = remember(components) { Shapes(medium = components.controlShape, large = components.panelShape) }
+    val typography = remember(components) {
+        (components.interfaceStyle ?: InterfaceStyle.Default).typography.materialTypography()
+    }
     CompositionLocalProvider(LocalBuiltinTheme provides builtin, LocalThemeComponents provides components) {
-        MaterialTheme(colorScheme = colors, shapes = shapes, content = content)
+        MaterialTheme(colorScheme = colors, shapes = shapes, typography = typography, content = content)
     }
 }
 

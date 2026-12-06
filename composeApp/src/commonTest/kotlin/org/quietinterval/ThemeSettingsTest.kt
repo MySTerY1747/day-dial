@@ -94,6 +94,43 @@ class ThemeSettingsTest {
         assertFails { decodeTheme(json.replace("segments", "width", ignoreCase = true)) }
     }
 
+    @Test fun interfaceLayoutAndControlStylesSurviveImportAndBackupWithoutChangingThePalette() {
+        val json = """{"version":1,"name":"Rail","base":"dark","colors":{"primary":"#445588"},
+            "components":{"interfaceStyle":{"navigation":{"layout":"tiles","railWidth":220,"selection":"outline"},
+            "overview":{"totals":"rows","duration":{"font":"mono","size":22},"trackWidth":8},
+            "primary":{"hovered":{"fill":"#333333"},"focused":{"outline":"#FFFFFF"}}}}}"""
+        val controller = FocusController(Store())
+        val definition = decodeTheme(json)
+        assertNull(controller.importTheme(definition))
+        val saved = decodeBackup(controller.exportBackup()).preferences.theme
+        val components = saved.resolveComponents()
+        assertEquals(NavLayout.Tiles, components.interfaceStyle?.navigation?.layout)
+        assertEquals(220, components.interfaceStyle?.navigation?.railWidth)
+        assertEquals(TotalsLayout.Rows, components.interfaceStyle?.overview?.totals)
+        assertEquals(definition.components, components)
+        val plain = saved.copy(imported = saved.imported.map { it.copy(definition = it.definition.copy(components = null)) })
+        assertEquals(themeColors(plain, false).primary, themeColors(saved, false).primary)
+        assertEquals(themeColors(plain, false).background, themeColors(saved, false).background)
+        assertNull(plain.resolveComponents().interfaceStyle)
+        assertFails { decodeTheme(json.replace("220", "400")) }
+        assertFails { decodeTheme(json.replace("333333", "invalid")) }
+        assertFails { decodeTheme(json.replace("22}", "90}")) }
+        assertFails { decodeTheme(json.replaceFirst("outline", "dashed")) }
+    }
+
+    @Test fun focusedOutlineSurvivesPressAndDisabledPaintStandsAlone() {
+        val normal = ControlPaint(fill = "#FFFFFF")
+        val selected = ControlPaint(ink = "#002244")
+        val hovered = ControlPaint(fill = "#DDEEFF")
+        val focused = ControlPaint(outline = "#001122")
+        val pressed = ControlPaint(fill = "#BBDDFF")
+        val disabled = ControlPaint(ink = "#555555")
+        val style = ControlStyle(normal = normal, selected = selected, hovered = hovered, focused = focused,
+            pressed = pressed, disabled = disabled)
+        assertEquals(listOf(normal, selected, hovered, focused, pressed), style.paints(true, true, true, true, true))
+        assertEquals(listOf(disabled), style.paints(false, true, true, true, true))
+    }
+
     @Test fun bundledThemesUseDistinctComponentStyles() {
         val styles = BuiltinTheme.entries.map { ThemeSettings(it.id).resolveComponents() }
         assertEquals(ThemeComponents(), styles.first())

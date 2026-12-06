@@ -64,7 +64,7 @@ data class ThemeSettings(
 
 private fun isReservedName(name: String) = BuiltinTheme.entries.any { it.title.equals(name, ignoreCase = true) }
 
-private val rgbHex = Regex("#[0-9a-fA-F]{6}")
+internal val rgbHex = Regex("#[0-9a-fA-F]{6}")
 private val importedThemeId = Regex("imported:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 internal enum class ThemeToken {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,7 +24,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -201,13 +201,18 @@ internal fun TimerPage(
                                         largeDigits -> 61
                                         else -> 44
                                     }
+                                    val digits = ThemeInterface.typography.timerReadout
                                     Text(
                                         face.time,
-                                        style = TextStyle(
+                                        style = MaterialTheme.typography.bodyLarge.copy(
                                             color = Ink, fontSize = digitSize.sp, lineHeight = (digitSize + 5).sp,
                                             fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum",
                                             letterSpacing = (if (spacious) -5 else -2).sp, textAlign = TextAlign.Center,
-                                        ),
+                                        ).withTheme(digits, 112),
+                                        autoSize = if (digits != null || ThemeInterface.typography.font != null)
+                                            TextAutoSize.StepBased(minFontSize = 24.sp,
+                                                maxFontSize = (digits?.size ?: digitSize).coerceAtLeast(24).sp, stepSize = 1.sp)
+                                            else null,
                                         maxLines = 1,
                                     )
                                 }
@@ -380,18 +385,23 @@ private fun TimerProgress(progress: Float, track: Color, accent: Color) {
 
 @Composable
 private fun TimeNudge(add: Boolean, width: Dp, enabled: Boolean, action: () -> Unit) {
-    val tint = if (enabled) Accent else Muted
+    val control = ThemeInterface.timerAdjust
+    val paint = control.paint(enabled = enabled)
+    val tint = paint.ink ?: if (enabled) Accent else Muted
     val finish = LocalThemeComponents.current.buttonFinish
     val highlight = enabled && finish.hasHighlight
-    val shape = ControlShape
+    val shape = control.shapeOr(ControlShape)
+    val defaults = ButtonDefaults.filledTonalButtonColors()
     FilledTonalButton(
-        onClick = action, enabled = enabled,
+        onClick = action, enabled = enabled, interactionSource = paint.source,
         modifier = Modifier.width(width).height(if (width >= 65.dp) 69.dp else 55.dp)
-            .then(if (highlight) Modifier.clip(shape).componentFill(finish, SurfaceColor) else Modifier)
-            .testTag(if (add) "add-time" else "subtract-time")
+            .then(if (highlight) Modifier.clip(shape).componentFill(finish, paint.fill ?: SurfaceColor) else Modifier)
+            .then(paint.border(shape)).testTag(if (add) "add-time" else "subtract-time")
             .semantics { contentDescription = if (add) "Add five minutes" else "Subtract five minutes" },
         colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = if (highlight) Color.Transparent else SurfaceColor, contentColor = Ink,
+            containerColor = if (highlight) Color.Transparent else paint.fill ?: SurfaceColor,
+            contentColor = paint.ink ?: Ink, disabledContainerColor = paint.fill ?: defaults.disabledContainerColor,
+            disabledContentColor = paint.ink ?: defaults.disabledContentColor,
         ),
         elevation = if (finish == ThemeFinish.Raised) ButtonDefaults.filledTonalButtonElevation(defaultElevation = 3.dp) else null,
         shape = shape, contentPadding = PaddingValues(0.dp),
@@ -402,7 +412,9 @@ private fun TimeNudge(add: Boolean, width: Dp, enabled: Boolean, action: () -> U
                 drawLine(tint, Offset(1.dp.toPx(), center.y), Offset(size.width - 1.dp.toPx(), center.y), stroke, StrokeCap.Round)
                 if (add) drawLine(tint, Offset(center.x, 1.dp.toPx()), Offset(center.x, size.height - 1.dp.toPx()), stroke, StrokeCap.Round)
             }
-            Text("5 min", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1)
+            Text("5 min", style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
+            ).withTheme(control?.label, 14), maxLines = 1)
         }
     }
 }

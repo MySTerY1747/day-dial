@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -46,13 +47,20 @@ class ThemePickerTest {
         onNodeWithText("Choose a valid Day Dial theme JSON file.").performScrollTo().assertIsDisplayed()
         assertEquals(BuiltinTheme.Aero.id, controller.journal.value.preferences.theme.activeId)
         runOnIdle {
-            text = """{"version":1,"name":"Tidepool","base":"dark","colors":{"primary":"#9AE4DB"},"components":{"progressSegments":8}}"""
+            text = """{"version":1,"name":"Tidepool","base":"dark","colors":{"primary":"#9AE4DB"},"components":{"progressSegments":8,
+                "interfaceStyle":{"navigation":{"layout":"tiles","itemHeight":68,"iconSize":24},
+                "overview":{"header":"stacked","totals":"rows","trackWidth":6},
+                "primary":{"label":{"font":"serif","weight":800}}}}}"""
         }
         tap("Import theme")
         onNodeWithText("Theme imported.").performScrollTo().assertIsDisplayed()
         assertEquals("Tidepool", controller.journal.value.preferences.theme.imported.single().definition.name)
         onNodeWithTag("timer").performClick()
         onAllNodesWithTag("timer-progress-segment").assertCountEquals(8)
+        onNodeWithTag("add-time").performClick()
+        assertEquals(30, controller.journal.value.preferences.focusMinutes)
+        tap("Open journal")
+        onNodeWithTag("journal").assertIsSelected()
         onNodeWithTag("settings").performClick()
         tap("Remove")
         assertEquals(ThemeSettings(), controller.journal.value.preferences.theme)

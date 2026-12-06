@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -135,7 +136,9 @@ internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondH
             }
         }
         val readout = displayedMinutes?.let { timerText(it * MINUTE_MS) } ?: face.time
-        Text(readout, color = Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            .withTheme(ThemeInterface.typography.timerReadout?.copy(size = null))
+        Text(readout, color = Muted, style = style)
         if (editable) Text("Drag the minute hand", color = Muted, fontSize = 11.sp)
     }
 }

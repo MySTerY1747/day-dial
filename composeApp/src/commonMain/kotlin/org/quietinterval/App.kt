@@ -16,7 +16,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,7 +65,9 @@ fun QuietIntervalApp(
             modifier.fillMaxSize().background(Paper).windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             ThemeBackdrop()
-            val sidebar = maxWidth >= 840.dp
+            val navigation = ThemeInterface.navigation
+            val railWidth = navigation.railWidth.dp
+            val sidebar = maxWidth >= maxOf(840.dp, railWidth + 664.dp)
             val body: @Composable (Modifier) -> Unit = { viewport ->
                 key(page) {
                     BoxWithConstraints(viewport) {
@@ -107,7 +110,7 @@ fun QuietIntervalApp(
             if (sidebar) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.width(176.dp).fillMaxHeight().navigationSurface().padding(13.dp),
+                        Modifier.width(railWidth).fillMaxHeight().navigationSurface().padding(13.dp),
                         verticalArrangement = Arrangement.spacedBy(17.dp),
                     ) {
                         Wordmark(Modifier.padding(vertical = 9.dp, horizontal = 3.dp))
@@ -148,37 +151,64 @@ private fun Wordmark(modifier: Modifier = Modifier) {
 
 @Composable
 private fun Navigation(page: Page, vertical: Boolean, select: (Page) -> Unit) {
-    val item: @Composable (Page) -> Unit = { destination ->
+    val navigation = ThemeInterface.navigation
+    val tiles = navigation.layout == NavLayout.Tiles
+    val custom = navigation != InterfaceStyle.Default.navigation
+    val item: @Composable (Page, Modifier) -> Unit = { destination, modifier ->
         val chosen = destination == page
+        val tab = navigation.control
+        val paint = tab.paint(selected = chosen)
+        val shape = tab.shapeOr(ControlShape)
+        val fill = paint.fill ?: if (chosen && navigation.selection == NavSelection.Fill) AccentTint else Color.Transparent
+        val outline = paint.outline ?: Accent.takeIf { chosen && navigation.selection == NavSelection.Outline }
+        val label = navigation.label ?: tab?.label
+        val textStyle = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 14.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
+        ).withTheme(label, 18).withTheme(navigation.selectedLabel.takeIf { chosen }, 18)
+        val gloss = tiles && fill != Color.Transparent
         TextButton(
             onClick = { select(destination) },
-            modifier = (if (vertical) Modifier.fillMaxWidth() else Modifier)
-                .heightIn(min = 43.dp).testTag(destination.name.lowercase()),
+            modifier = modifier.heightIn(min = navigation.itemHeight.dp)
+                .testTag(destination.name.lowercase()).semantics { selected = chosen }
+                .then(if (gloss) Modifier.clip(shape).componentFill(LocalThemeComponents.current.buttonFinish, fill) else Modifier)
+                .then(paint.copy(outline = outline).border(shape)),
+            interactionSource = paint.source,
             colors = ButtonDefaults.textButtonColors(
-                containerColor = if (chosen) AccentTint else Color.Transparent,
-                contentColor = if (chosen) MaterialTheme.colorScheme.onPrimaryContainer else Muted,
+                containerColor = if (gloss) Color.Transparent else fill,
+                contentColor = paint.ink ?: if (chosen) MaterialTheme.colorScheme.onPrimaryContainer else Muted,
             ),
-            shape = ControlShape, contentPadding = PaddingValues(horizontal = 12.dp),
+            shape = shape, contentPadding = PaddingValues(horizontal = if (vertical || !custom) 12.dp else 3.dp, vertical = if (custom) 8.dp else 0.dp),
         ) {
-            if (vertical) {
-                PageMark(destination)
-                Spacer(Modifier.width(9.dp))
+            if (navigation.selection == NavSelection.Bar) {
+                Box(Modifier.width(3.dp).height(20.dp).clip(CircleShape).background(if (chosen) Accent else Color.Transparent))
+                Spacer(Modifier.width(6.dp))
             }
-            Text(destination.title, fontSize = 14.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium)
-            if (vertical) Spacer(Modifier.weight(1f))
+            if (tiles) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    PageMark(destination, navigation.iconSize)
+                    Text(destination.title, style = textStyle)
+                }
+            } else {
+                if (vertical) {
+                    PageMark(destination, navigation.iconSize)
+                    Spacer(Modifier.width(9.dp))
+                }
+                Text(destination.title, style = textStyle)
+                if (vertical && navigation.layout == NavLayout.Leading) Spacer(Modifier.weight(1f))
+            }
         }
     }
-    if (vertical) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Page.entries.forEach { item(it) }
-    } else Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Page.entries.forEach { item(it) }
+    if (vertical) Column(verticalArrangement = Arrangement.spacedBy(navigation.gap.dp)) {
+        Page.entries.forEach { item(it, Modifier.fillMaxWidth()) }
+    } else Row(horizontalArrangement = Arrangement.spacedBy(navigation.gap.dp)) {
+        Page.entries.forEach { item(it, if (custom) Modifier.weight(1f) else Modifier) }
     }
 }
 
 @Composable
-private fun PageMark(page: Page) {
+private fun PageMark(page: Page, iconSize: Int) {
     val tint = LocalContentColor.current
-    Canvas(Modifier.size(17.dp)) {
+    Canvas(Modifier.size(iconSize.dp)) {
         val width = 1.4.dp.toPx()
         when (page) {
             Page.Timer -> {
@@ -206,11 +236,11 @@ private fun PageMark(page: Page) {
 @Composable
 internal fun Heading(title: String, note: String? = null, compact: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, style = TextStyle(
+        Text(title, style = MaterialTheme.typography.bodyLarge.copy(
             fontWeight = FontWeight.SemiBold, letterSpacing = (-.7).sp,
             fontSize = if (compact) 27.sp else 33.sp,
             lineHeight = if (compact) 34.sp else 40.sp, color = Ink,
-        ))
+        ).withTheme(ThemeInterface.typography.heading, if (compact) 32 else 40))
         if (note != null) Text(note, fontSize = 14.sp, color = Muted)
     }
 }
@@ -226,34 +256,58 @@ internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnSco
 @Composable
 internal fun PanelTitle(title: String, supporting: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Text(title, style = MaterialTheme.typography.bodyLarge.copy(
+            fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+        ).withTheme(ThemeInterface.typography.panelTitle, 30))
         if (supporting != null) Text(supporting, fontSize = 13.sp, color = Muted)
     }
 }
 
 @Composable
 internal fun TagButton(title: String, chosen: Boolean, action: () -> Unit, modifier: Modifier = Modifier) {
+    val settings = ThemeInterface
+    val control = settings.chip
+    val shape = control.shapeOr(LocalThemeComponents.current.chipShape)
+    val paint = control.paint(selected = chosen)
+    val textStyle = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)
+        .withTheme(settings.typography.chip, 18).withTheme(control?.label, 18)
     FilterChip(
-        selected = chosen, onClick = action, label = { Text(title, maxLines = 1, fontSize = 13.sp) },
-        modifier = modifier, shape = LocalThemeComponents.current.chipShape,
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentTint, selectedLabelColor = Accent),
+        selected = chosen, onClick = action, label = { Text(title, maxLines = 1, style = textStyle) },
+        modifier = modifier.then(paint.border(shape)), shape = shape, interactionSource = paint.source,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = paint.fill ?: Color.Transparent,
+            labelColor = paint.ink ?: MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = paint.fill ?: AccentTint, selectedLabelColor = paint.ink ?: Accent,
+        ),
     )
 }
 
 @Composable
 internal fun Primary(text: String, action: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val finish = LocalThemeComponents.current.buttonFinish
+    val control = ThemeInterface.primary
+    val paint = control.paint(enabled = enabled)
     val highlight = enabled && finish.hasHighlight
-    val shape = ControlShape
+    val shape = control.shapeOr(ControlShape)
+    val defaults = ButtonDefaults.buttonColors()
     Button(
-        onClick = action, enabled = enabled, shape = shape,
+        onClick = action, enabled = enabled, shape = shape, interactionSource = paint.source,
         modifier = modifier.heightIn(min = 47.dp)
-            .then(if (highlight) Modifier.clip(shape).componentFill(finish, Accent) else Modifier),
-        colors = if (highlight) ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-            else ButtonDefaults.buttonColors(),
+            .then(if (highlight) Modifier.clip(shape).componentFill(finish, paint.fill ?: Accent) else Modifier)
+            .then(paint.border(shape)),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (highlight) Color.Transparent else paint.fill ?: defaults.containerColor,
+            contentColor = paint.ink ?: defaults.contentColor,
+            disabledContainerColor = paint.fill ?: defaults.disabledContainerColor,
+            disabledContentColor = paint.ink ?: defaults.disabledContentColor,
+        ),
         elevation = if (finish == ThemeFinish.Raised) ButtonDefaults.buttonElevation(defaultElevation = 3.dp) else null,
     ) {
-        Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, style = labelStyle(control?.label).let {
+            if (control?.label == null && ThemeInterface.typography.button == null) {
+                it.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            } else it
+        })
     }
 }
 
@@ -262,11 +316,23 @@ internal fun Secondary(
     text: String, action: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
 ) {
+    val control = ThemeInterface.secondary
+    val paint = control.paint(enabled = enabled)
+    val shape = control.shapeOr(ControlShape)
+    val defaults = ButtonDefaults.outlinedButtonColors()
     OutlinedButton(
-        onClick = action, enabled = enabled, modifier = modifier.heightIn(min = 44.dp),
-        shape = ControlShape, contentPadding = contentPadding,
+        onClick = action, enabled = enabled, modifier = modifier.heightIn(min = 44.dp).then(paint.border(shape)),
+        shape = shape, contentPadding = contentPadding, interactionSource = paint.source,
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = paint.fill ?: defaults.containerColor, contentColor = paint.ink ?: defaults.contentColor,
+            disabledContainerColor = paint.fill ?: defaults.disabledContainerColor,
+            disabledContentColor = paint.ink ?: defaults.disabledContentColor,
+        ),
     ) {
-        Text(text, fontWeight = FontWeight.Medium)
+        val style = labelStyle(control?.label)
+        Text(text, style = if (control?.label?.weight == null && ThemeInterface.typography.button?.weight == null) {
+            style.copy(fontWeight = FontWeight.Medium)
+        } else style)
     }
 }
 

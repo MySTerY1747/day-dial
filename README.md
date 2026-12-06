@@ -35,6 +35,19 @@ Add an optional `components` object to style the actual controls. All its fields
 | `dialMarks`, `showDialNumerals` | `ticks`, `indices`, or `dots`, and a separate boolean for the four dial numerals. |
 | `progressHeight`, `progressSegments` | Height of 3–14 dp and 1–12 segments. |
 
+Use `components.interfaceStyle` for per-component overrides. The Tidepool example configures both Home side panels and the primary button.
+
+| Section | Options |
+| --- | --- |
+| `typography` | Global `font` and role overrides for `heading`, `panelTitle`, `body`, `caption`, `button`, `chip`, and `timerReadout`. |
+| `navigation` | `railWidth` (148–248 dp), `gap` (2–14 dp), `itemHeight` (43–76 dp), `iconSize` (14–28 dp), `layout` (`leading`, `centered`, `tiles`), `selection` (`fill`, `bar`, `outline`), `label`, `selectedLabel`, and `control`. On narrow screens the rail becomes a top navigation row. |
+| `overview` | `header` (`inline` or `stacked`), `totals` (`columns`, `rows`, or `tiles`), `gap` (4–18 dp), `title`, `totalLabel`, `duration`, `timelineLabel`, `trackWidth` (5–32 dp), `roundTrack`, `guides` (`grid`, `ticks`, or `none`), `markerSize` (4–12 dp), `tileFinish`, `action`, and `actionLabel`. |
+| `primary`, `secondary`, `chip`, `timerAdjust` | Independent settings for the shared controls. |
+
+A type override can set `font` (`system`, `sans`, `serif`, or `mono`), `size` in sp, `weight` (100–900 in steps of 100), and `tracking` (−1 to 2 sp). Supported sizes are 10–40 sp, with navigation limited to 18 sp and digital timer text accepting 24–112 sp. Components may fit text to their available space. Font families use the platform's local defaults.
+
+A control override can set `radius` (0–32 dp), `label`, and optional `normal`, `selected`, `hovered`, `focused`, `pressed`, and `disabled` paints. Each paint accepts `fill`, `ink`, and `outline` in `#RRGGBB`. Enabled states layer in that order from normal to pressed. The disabled state uses its own paint. Pair fills and text colors for contrast.
+
 Older themes still use their original component defaults. Experimental component fields are optional extensions to version 1. Older builds can read journals and backups with these fields, using the older appearance for those themes.
 
 Pair accent and container colors for readable phase labels. Test your overrides in the timer and journal before sharing the file.

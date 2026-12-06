@@ -36,10 +36,11 @@ data class ThemeComponents(
     val showDialNumerals: Boolean = true,
     val progressHeight: Int = 6,
     val progressSegments: Int = 1,
+    val interfaceStyle: InterfaceStyle? = null,
 ) {
     internal val isValid: Boolean get() =
         panelRadius in 0..36 && controlRadius in 0..28 && (chipRadius == null || chipRadius in 0..24) &&
-            panelBorder in 0..3 && progressHeight in 3..14 && progressSegments in 1..12
+            panelBorder in 0..3 && progressHeight in 3..14 && progressSegments in 1..12 && interfaceStyle?.isValid != false
 
     internal val panelShape get() = RoundedCornerShape(panelRadius.dp)
     internal val controlShape get() = RoundedCornerShape(controlRadius.dp)
