@@ -2,14 +2,18 @@ package org.quietinterval
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
@@ -67,7 +71,7 @@ internal fun Modifier.navigationSurface(): Modifier = when (LocalBuiltinTheme.cu
 }
 
 @Composable
-internal fun Modifier.panelSurface(): Modifier = when (LocalBuiltinTheme.current) {
+private fun Modifier.panelSurface(): Modifier = when (LocalBuiltinTheme.current) {
     BuiltinTheme.Aero -> background(Brush.verticalGradient(
         0f to Color.White, .09f to Color(0xFFF0FCFF), 1f to Color(0xFFDDF7FA),
     ))
@@ -75,9 +79,41 @@ internal fun Modifier.panelSurface(): Modifier = when (LocalBuiltinTheme.current
 }
 
 @Composable
-internal fun timerSurface(tint: Color): Brush = when (LocalBuiltinTheme.current) {
+private fun standardTimerSurface(tint: Color): Brush = when (LocalBuiltinTheme.current) {
     BuiltinTheme.Aero -> Brush.verticalGradient(
         0f to Color.White, .10f to Color(0xFFEFFBFF), .48f to tint, .49f to SurfaceColor, 1f to Color(0xFFDAF7FA),
     )
     else -> Brush.linearGradient(listOf(tint, SurfaceColor, SurfaceColor))
+}
+
+internal val ThemeFinish.hasHighlight: Boolean get() = this == ThemeFinish.Glass || this == ThemeFinish.Glossy
+
+internal fun ThemeFinish.brush(base: Color): Brush = when (this) {
+    ThemeFinish.Glass -> Brush.verticalGradient(listOf(lerp(base, Color.White, .18f), base, lerp(base, Color.White, .07f)))
+    ThemeFinish.Glossy -> Brush.verticalGradient(
+        0f to lerp(base, Color.White, .23f), .46f to lerp(base, Color.White, .12f),
+        .5f to base, 1f to lerp(base, Color.Black, .13f),
+    )
+    else -> Brush.verticalGradient(listOf(base, base))
+}
+
+internal fun Modifier.componentFill(finish: ThemeFinish, base: Color): Modifier =
+    if (finish.hasHighlight) background(finish.brush(base)) else background(base)
+
+@Composable
+internal fun Modifier.themedPanel(timerTint: Color? = null, edge: Color = Line): Modifier {
+    val components = LocalThemeComponents.current
+    val finish = components.panelFinish
+    val shape = CardShape
+    val panel = if (finish == ThemeFinish.Raised || finish.hasHighlight) shadow(
+        elevation = if (finish == ThemeFinish.Raised) 5.dp else 3.dp,
+        shape = shape, clip = false,
+    ) else this
+    val clipped = panel.clip(shape)
+    val filled = when {
+        finish == ThemeFinish.Standard && timerTint != null -> clipped.background(standardTimerSurface(timerTint))
+        finish == ThemeFinish.Standard -> clipped.panelSurface()
+        else -> clipped.componentFill(finish, timerTint?.let { lerp(SurfaceColor, it, .35f) } ?: SurfaceColor)
+    }
+    return if (components.panelBorder == 0) filled else filled.border(components.panelBorder.dp, edge, shape)
 }

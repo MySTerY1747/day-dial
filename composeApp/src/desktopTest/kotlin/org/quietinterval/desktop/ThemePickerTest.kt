@@ -2,7 +2,9 @@ package org.quietinterval.desktop
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -44,11 +46,14 @@ class ThemePickerTest {
         onNodeWithText("Choose a valid Day Dial theme JSON file.").performScrollTo().assertIsDisplayed()
         assertEquals(BuiltinTheme.Aero.id, controller.journal.value.preferences.theme.activeId)
         runOnIdle {
-            text = """{"version":1,"name":"Tidepool","base":"dark","colors":{"primary":"#9AE4DB"}}"""
+            text = """{"version":1,"name":"Tidepool","base":"dark","colors":{"primary":"#9AE4DB"},"components":{"progressSegments":8}}"""
         }
         tap("Import theme")
         onNodeWithText("Theme imported.").performScrollTo().assertIsDisplayed()
         assertEquals("Tidepool", controller.journal.value.preferences.theme.imported.single().definition.name)
+        onNodeWithTag("timer").performClick()
+        onAllNodesWithTag("timer-progress-segment").assertCountEquals(8)
+        onNodeWithTag("settings").performClick()
         tap("Remove")
         assertEquals(ThemeSettings(), controller.journal.value.preferences.theme)
     }

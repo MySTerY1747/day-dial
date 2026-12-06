@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -99,14 +98,13 @@ internal fun TimerPage(
         }
         val graphicEdge = lerp(Line, accent, .25f)
 
-        BoxWithConstraints(Modifier.fillMaxWidth().clip(CardShape)) {
+        val components = LocalThemeComponents.current
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             val spacious = maxWidth >= 480.dp
             val small = maxWidth < 350.dp
             val side = if (spacious) 70.dp else if (small) 47.dp else 52.dp
             Box(
-                Modifier.fillMaxWidth()
-                    .background(timerSurface(tint))
-                    .border(1.dp, graphicEdge, CardShape),
+                Modifier.fillMaxWidth().themedPanel(tint, graphicEdge),
             ) {
                 Canvas(Modifier.matchParentSize()) {
                     val halo = Brush.radialGradient(
@@ -119,7 +117,7 @@ internal fun TimerPage(
                         drawRect(accent.copy(alpha = transition.value * .10f))
                         drawRoundRect(
                             color = accent.copy(alpha = transition.value * .65f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(components.panelRadius.dp.toPx()),
                             style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()),
                         )
                     }
@@ -220,11 +218,7 @@ internal fun TimerPage(
                             }
                         }
                         val track = lerp(Line, accent, .12f)
-                        Box(Modifier.fillMaxWidth(.79f).height(6.dp).clip(CircleShape).background(track)) {
-                            if (face.progress > 0f) {
-                                Box(Modifier.fillMaxWidth(face.progress).fillMaxHeight().clip(CircleShape).background(accent))
-                            }
-                        }
+                        TimerProgress(face.progress, track, accent)
                         if (active == null) {
                             if (!exactDuration) {
                                 TextButton(
@@ -366,15 +360,41 @@ internal fun TimerPage(
 }
 
 @Composable
+private fun TimerProgress(progress: Float, track: Color, accent: Color) {
+    val components = LocalThemeComponents.current
+    val segments = components.progressSegments
+    Row(
+        Modifier.fillMaxWidth(.79f).height(components.progressHeight.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (segments == 1) 0.dp else 3.dp),
+    ) {
+        repeat(segments) { index ->
+            val fill = (progress * segments - index).coerceIn(0f, 1f)
+            Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(track).testTag("timer-progress-segment")) {
+                if (fill > 0f) {
+                    Box(Modifier.fillMaxWidth(fill).fillMaxHeight().clip(CircleShape).background(accent))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TimeNudge(add: Boolean, width: Dp, enabled: Boolean, action: () -> Unit) {
     val tint = if (enabled) Accent else Muted
+    val finish = LocalThemeComponents.current.buttonFinish
+    val highlight = enabled && finish.hasHighlight
+    val shape = ControlShape
     FilledTonalButton(
         onClick = action, enabled = enabled,
         modifier = Modifier.width(width).height(if (width >= 65.dp) 69.dp else 55.dp)
+            .then(if (highlight) Modifier.clip(shape).componentFill(finish, SurfaceColor) else Modifier)
             .testTag(if (add) "add-time" else "subtract-time")
             .semantics { contentDescription = if (add) "Add five minutes" else "Subtract five minutes" },
-        colors = ButtonDefaults.filledTonalButtonColors(containerColor = SurfaceColor, contentColor = Ink),
-        shape = ControlShape, contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (highlight) Color.Transparent else SurfaceColor, contentColor = Ink,
+        ),
+        elevation = if (finish == ThemeFinish.Raised) ButtonDefaults.filledTonalButtonElevation(defaultElevation = 3.dp) else null,
+        shape = shape, contentPadding = PaddingValues(0.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Canvas(Modifier.size(17.dp)) {

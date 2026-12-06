@@ -76,6 +76,24 @@ class ThemeSettingsTest {
         assertEquals(controller.journal.value.preferences.theme, restored.theme)
     }
 
+    @Test fun componentStylesRoundTripAndMissingFieldsKeepTheOriginalDefaults() {
+        val controller = FocusController(Store())
+        val json = """{"version":1,"name":"Components","base":"light","colors":{"primary":"#445588"},
+            "components":{"panelRadius":32,"buttonFinish":"glossy","dialMarks":"dots","progressSegments":8}}"""
+        val definition = decodeTheme(json)
+        assertNull(controller.importTheme(definition))
+        val saved = decodeBackup(controller.exportBackup()).preferences.theme
+        assertEquals(
+            ThemeComponents(panelRadius = 32, buttonFinish = ThemeFinish.Glossy, dialMarks = DialMarks.Dots, progressSegments = 8),
+            saved.resolveComponents(),
+        )
+        assertNull(decodeTheme(sample).components)
+        assertEquals(ThemeComponents(), ThemeSettings().resolveComponents())
+        assertFails { decodeTheme(json.replace("glossy", "animated")) }
+        assertFails { decodeTheme(json.replace("32", "300")) }
+        assertFails { decodeTheme(json.replace("segments", "width", ignoreCase = true)) }
+    }
+
     @Test fun bundledThemesKeepTextAndPhaseLabelsReadable() {
         for (theme in BuiltinTheme.entries.filterNot { it == BuiltinTheme.System }) {
             val palette = themeColors(ThemeSettings(theme.id), darkSystem = false)

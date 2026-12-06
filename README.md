@@ -25,6 +25,18 @@ Start with the [Tidepool example](examples/day-dial-theme-tidepool.json). Set `v
 - `secondary`, `secondaryContainer` for overtime, and `tertiary`, `tertiaryContainer` for breaks.
 - `background`, `surface`, `onSurface`, `surfaceVariant`, `onSurfaceVariant`, `surfaceContainer`, `surfaceContainerHigh`, `outline`, `outlineVariant`, and `error` for surfaces, text, borders, and errors.
 
+Add an optional `components` object to style the actual controls. All its fields are optional.
+
+| Fields | Values |
+| --- | --- |
+| `panelRadius`, `controlRadius`, `chipRadius` | Whole dp values of 0–36, 0–28, and 0–24 respectively. Omit `chipRadius` for capsules. |
+| `panelBorder` | 0–3 dp. |
+| `panelFinish`, `buttonFinish`, `dialFinish` | `standard`, `matte`, `raised`, `glass`, or `glossy`. Primary actions and timer adjustment buttons use `buttonFinish`. |
+| `dialMarks`, `showDialNumerals` | `ticks`, `indices`, or `dots`, and a separate boolean for the four dial numerals. |
+| `progressHeight`, `progressSegments` | Height of 3–14 dp and 1–12 segments. |
+
+Older themes still use their original component defaults. Experimental component fields are optional extensions to version 1. Older builds can read journals and backups with these fields, using the older appearance for those themes.
+
 Pair accent and container colors for readable phase labels. Test your overrides in the timer and journal before sharing the file.
 
 Under **Settings → Focus presets**, save a name and starting durations for focus and both breaks. Pick **Presets** on the idle timer to load those durations. Changing the timer afterwards keeps the saved preset available for next time.

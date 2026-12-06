@@ -21,5 +21,17 @@
     "surfaceContainer": "#233A3B",
     "surfaceContainerHigh": "#2D4547",
     "error": "#FFB1BC"
+  },
+  "components": {
+    "panelRadius": 16,
+    "controlRadius": 9,
+    "chipRadius": 8,
+    "panelBorder": 2,
+    "panelFinish": "raised",
+    "buttonFinish": "raised",
+    "dialFinish": "raised",
+    "dialMarks": "dots",
+    "progressHeight": 9,
+    "progressSegments": 8
   }
 }

@@ -26,10 +26,12 @@ data class ThemeDefinition(
     val name: String,
     val base: ThemeBase,
     val colors: Map<String, String>,
+    val components: ThemeComponents? = null,
 ) {
     internal val isValid: Boolean get() =
         version == 1 && name.length in 1..40 && name.isNotBlank() && name == name.trim() &&
-            name.none { it.isISOControl() } && colors.isNotEmpty() &&
+            name.none { it.isISOControl() } && components?.isValid != false &&
+            colors.isNotEmpty() &&
             colors.all { (key, value) -> key in themeTokenKeys && rgbHex.matches(value) }
 }
 

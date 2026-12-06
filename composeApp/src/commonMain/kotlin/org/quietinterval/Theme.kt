@@ -1,7 +1,6 @@
 package org.quietinterval
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -12,10 +11,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 
-internal val CardShape = RoundedCornerShape(22.dp)
-internal val ControlShape = RoundedCornerShape(12.dp)
+internal val CardShape @Composable get() = MaterialTheme.shapes.large
+internal val ControlShape @Composable get() = MaterialTheme.shapes.medium
 
 private val Light = lightColorScheme(
     primary = Color(0xFF5540AC),
@@ -107,8 +105,10 @@ internal fun IntervalTheme(settings: ThemeSettings = ThemeSettings(), content: @
     val dark = isSystemInDarkTheme()
     val colors = remember(settings, dark) { themeColors(settings, dark) }
     val builtin = remember(settings) { BuiltinTheme.entries.firstOrNull { it.id == settings.activeId } ?: BuiltinTheme.System }
-    CompositionLocalProvider(LocalBuiltinTheme provides builtin) {
-        MaterialTheme(colorScheme = colors, shapes = Shapes(medium = ControlShape, large = CardShape), content = content)
+    val components = remember(settings) { settings.resolveComponents() }
+    val shapes = remember(components) { Shapes(medium = components.controlShape, large = components.panelShape) }
+    CompositionLocalProvider(LocalBuiltinTheme provides builtin, LocalThemeComponents provides components) {
+        MaterialTheme(colorScheme = colors, shapes = shapes, content = content)
     }
 }
 

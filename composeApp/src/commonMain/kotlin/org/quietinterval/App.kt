@@ -2,7 +2,6 @@ package org.quietinterval
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -219,7 +218,7 @@ internal fun Heading(title: String, note: String? = null, compact: Boolean = fal
 @Composable
 internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.clip(CardShape).panelSurface().border(1.dp, Line, CardShape).padding(19.dp),
+        modifier.themedPanel().padding(19.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp), content = content,
     )
 }
@@ -236,14 +235,24 @@ internal fun PanelTitle(title: String, supporting: String? = null) {
 internal fun TagButton(title: String, chosen: Boolean, action: () -> Unit, modifier: Modifier = Modifier) {
     FilterChip(
         selected = chosen, onClick = action, label = { Text(title, maxLines = 1, fontSize = 13.sp) },
-        modifier = modifier, shape = CircleShape,
+        modifier = modifier, shape = LocalThemeComponents.current.chipShape,
         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AccentTint, selectedLabelColor = Accent),
     )
 }
 
 @Composable
 internal fun Primary(text: String, action: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(onClick = action, modifier = modifier.heightIn(min = 47.dp), enabled = enabled, shape = ControlShape) {
+    val finish = LocalThemeComponents.current.buttonFinish
+    val highlight = enabled && finish.hasHighlight
+    val shape = ControlShape
+    Button(
+        onClick = action, enabled = enabled, shape = shape,
+        modifier = modifier.heightIn(min = 47.dp)
+            .then(if (highlight) Modifier.clip(shape).componentFill(finish, Accent) else Modifier),
+        colors = if (highlight) ButtonDefaults.buttonColors(containerColor = Color.Transparent)
+            else ButtonDefaults.buttonColors(),
+        elevation = if (finish == ThemeFinish.Raised) ButtonDefaults.buttonElevation(defaultElevation = 3.dp) else null,
+    ) {
         Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
