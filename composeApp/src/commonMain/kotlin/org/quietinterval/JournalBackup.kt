@@ -6,27 +6,15 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 
-internal const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
 private const val BACKUP_FORMAT = "day-dial-backup"
 private val requiredJournalFields = setOf("schemaVersion", "entries", "categories", "preferences")
 
 @Serializable
 private data class Backup<T>(val format: String, val journal: T)
 
-internal class BackupTooLarge : Exception()
-
-internal fun checkBackupSize(bytes: Long) {
-    if (bytes > MAX_BACKUP_BYTES) throw BackupTooLarge()
-}
-
-internal fun ByteArray.backupText(): String {
-    checkBackupSize(size.toLong())
-    return decodeToString(throwOnInvalidSequence = true)
-}
-
 internal fun encodeBackup(journal: Journal): String =
     journalJson.encodeToString(Backup(BACKUP_FORMAT, journal.copy(active = null))).also {
-        checkBackupSize(it.encodeToByteArray().size.toLong())
+        JsonFileKind.Backup.checkSize(it.encodeToByteArray().size.toLong())
     }
 
 internal fun decodeBackup(text: String): Journal {

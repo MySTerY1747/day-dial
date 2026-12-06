@@ -1,0 +1,83 @@
+package org.quietinterval
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun BoxScope.ThemeBackdrop() {
+    when (LocalBuiltinTheme.current) {
+        BuiltinTheme.Aero -> Canvas(Modifier.matchParentSize()) {
+            drawRect(Brush.verticalGradient(0f to Color(0xFF87DCFF), .58f to Color(0xFFE5FAFF), 1f to Color(0xFFB5EC9B)))
+            drawRect(Brush.radialGradient(
+                listOf(Color.White, Color.White.copy(alpha = .60f), Color.Transparent),
+                center = Offset(size.width * .79f, size.height * .10f), radius = size.minDimension * .65f,
+            ))
+            val hills = Path().apply {
+                moveTo(0f, size.height * .88f)
+                cubicTo(size.width * .31f, size.height * .72f, size.width * .56f, size.height, size.width, size.height * .79f)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(hills, Brush.verticalGradient(
+                listOf(Color(0xFFBDFF91), Color(0xFF56B84B)), startY = size.height * .76f, endY = size.height,
+            ))
+            for ((x, y, diameter) in listOf(Triple(.88f, .22f, .18f), Triple(.68f, .32f, .09f), Triple(.94f, .45f, .055f))) {
+                val center = Offset(size.width * x, size.height * y)
+                val radius = size.minDimension * diameter / 2
+                drawCircle(Brush.radialGradient(
+                    listOf(Color.Transparent, Color.White.copy(alpha = .44f)),
+                    center = center, radius = radius,
+                ), radius, center)
+                drawCircle(Color.White.copy(alpha = .75f), radius, center, style = Stroke(1.dp.toPx()))
+                drawOval(
+                    Color.White.copy(alpha = .72f),
+                    topLeft = Offset(center.x - radius * .48f, center.y - radius * .65f),
+                    size = Size(radius * .66f, radius * .24f),
+                )
+            }
+        }
+        BuiltinTheme.LiquidGlass -> Canvas(Modifier.matchParentSize()) {
+            drawRect(Brush.linearGradient(listOf(Color(0xFFD4DCFF), Color(0xFFF6ECFB), Color(0xFFC9E9F8))))
+            drawRect(Brush.radialGradient(
+                listOf(Color.White, Color.Transparent), center = Offset(size.width * .78f, size.height * .20f),
+                radius = size.minDimension * .65f,
+            ))
+        }
+        else -> Unit
+    }
+}
+
+@Composable
+internal fun Modifier.navigationSurface(): Modifier = when (LocalBuiltinTheme.current) {
+    BuiltinTheme.Aero, BuiltinTheme.LiquidGlass -> background(Brush.verticalGradient(listOf(
+        Color.White.copy(alpha = .92f), SurfaceColor.copy(alpha = .68f),
+    )))
+    else -> background(SurfaceColor)
+}
+
+@Composable
+internal fun Modifier.panelSurface(): Modifier = when (LocalBuiltinTheme.current) {
+    BuiltinTheme.Aero -> background(Brush.verticalGradient(
+        0f to Color.White, .09f to Color(0xFFF0FCFF), 1f to Color(0xFFDDF7FA),
+    ))
+    else -> background(SurfaceColor)
+}
+
+@Composable
+internal fun timerSurface(tint: Color): Brush = when (LocalBuiltinTheme.current) {
+    BuiltinTheme.Aero -> Brush.verticalGradient(
+        0f to Color.White, .10f to Color(0xFFEFFBFF), .48f to tint, .49f to SurfaceColor, 1f to Color(0xFFDAF7FA),
+    )
+    else -> Brush.linearGradient(listOf(tint, SurfaceColor, SurfaceColor))
+}

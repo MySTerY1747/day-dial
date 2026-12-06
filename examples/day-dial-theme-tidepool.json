@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Tidepool",
+  "base": "dark",
+  "colors": {
+    "primary": "#9AE4DB",
+    "onPrimary": "#14362F",
+    "primaryContainer": "#204B46",
+    "onPrimaryContainer": "#C6F7EF",
+    "secondary": "#FFD19D",
+    "secondaryContainer": "#473627",
+    "tertiary": "#C8E8A0",
+    "tertiaryContainer": "#34482D",
+    "background": "#142727",
+    "surface": "#1D3334",
+    "onSurface": "#E5F5F1",
+    "surfaceVariant": "#293E40",
+    "onSurfaceVariant": "#BDD2CF",
+    "outline": "#899F9E",
+    "outlineVariant": "#405759",
+    "surfaceContainer": "#233A3B",
+    "surfaceContainerHigh": "#2D4547",
+    "error": "#FFB1BC"
+  }
+}

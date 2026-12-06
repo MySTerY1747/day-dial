@@ -105,7 +105,7 @@ internal fun TimerPage(
             val side = if (spacious) 70.dp else if (small) 47.dp else 52.dp
             Box(
                 Modifier.fillMaxWidth()
-                    .background(Brush.linearGradient(listOf(tint, SurfaceColor, SurfaceColor)))
+                    .background(timerSurface(tint))
                     .border(1.dp, graphicEdge, CardShape),
             ) {
                 Canvas(Modifier.matchParentSize()) {

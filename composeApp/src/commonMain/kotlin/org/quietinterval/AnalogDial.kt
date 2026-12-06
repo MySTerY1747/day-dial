@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -28,6 +29,7 @@ import kotlin.math.sin
 
 @Composable
 internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondHand: Boolean, onDurationChange: ((Int) -> Unit)?) {
+    val aero = LocalBuiltinTheme.current == BuiltinTheme.Aero
     val faceColor = SurfaceColor
     val ink = Ink
     val quietInk = Muted
@@ -81,6 +83,16 @@ internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondH
                 val radius = size.minDimension / 2
                 fun point(turns: Double, length: Float): Offset = center + dialPoint(turns, radius * length)
                 drawCircle(Brush.linearGradient(listOf(faceColor, lerp(faceColor, tint, .43f))), radius * .93f)
+                if (aero) {
+                    drawCircle(Brush.verticalGradient(
+                        0f to Color.White, .45f to Color(0xFFEBFDFF), 1f to tint,
+                    ), radius * .93f)
+                    drawArc(Color.White, 200f, 140f, useCenter = false,
+                        topLeft = Offset(radius * .10f, radius * .10f),
+                        size = Size(radius * 1.80f, radius * 1.80f),
+                        style = Stroke(2.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
                 drawCircle(rim, radius * .93f, style = Stroke(1.7.dp.toPx()))
                 drawCircle(rim.copy(alpha = .32f), radius * .75f, style = Stroke(.7.dp.toPx()))
                 for (mark in 0 until 60) {

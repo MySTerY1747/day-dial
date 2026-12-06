@@ -1,0 +1,96 @@
+package org.quietinterval
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import kotlin.test.*
+
+class ThemeSettingsTest {
+    private val sample = """{"version":1,"name":"Tidepool","base":"dark","colors":{"primary":"#9AE4DB"}}"""
+
+    private class Store(var text: String? = null) : SnapshotStore {
+        var fail = false
+        override fun read(): String? = text
+        override fun write(snapshot: String) {
+            check(!fail)
+            text = snapshot
+        }
+    }
+
+    @Test fun importUsesTheDeclaredBaseAndUnknownSelectionsUseSystem() {
+        val definition = decodeTheme(sample)
+        val store = Store()
+        val controller = FocusController(store)
+        assertNull(controller.importTheme(definition))
+        val theme = FocusController(store).journal.value.preferences.theme
+        assertEquals(theme.imported.single().id, theme.activeId)
+        val colors = themeColors(theme, darkSystem = false)
+        assertEquals(Color(0xFF9AE4DB), colors.primary)
+        assertEquals(themeColors(ThemeSettings(), darkSystem = true).surface, colors.surface)
+        val missing = theme.copy(selectedId = "imported:missing")
+        assertEquals(BuiltinTheme.System.id, missing.activeId)
+        assertEquals(themeColors(ThemeSettings(), darkSystem = false).background, themeColors(missing, darkSystem = false).background)
+        assertNotEquals(themeColors(missing, darkSystem = true).background, themeColors(missing, darkSystem = false).background)
+    }
+
+    @Test fun rejectsUnsupportedAndOversizedFiles() {
+        val invalid = listOf(
+            "{}", sample.replace("1,", "2,"), sample.replace("dark", "neon"),
+            sample.replace("Tidepool", " "), sample.replace("Tidepool", "a".repeat(41)),
+            sample.replace("primary", "font"), sample.replace("#9AE4DB", "#FF9AE4DB"),
+            sample.replace("#9AE4DB", "#ZZZZZZ"), sample.replace("""{"primary":"#9AE4DB"}""", "{}"),
+            sample.dropLast(1) + ""","url":"example"}""",
+        )
+        invalid.forEach { assertFails(it) { decodeTheme(it) } }
+        assertFailsWith<JsonFileTooLarge> { decodeTheme(sample + " ".repeat(JsonFileKind.Theme.maxBytes)) }
+        assertEquals("Tidepool", decodeTheme("\uFEFF" + sample).name)
+    }
+
+    @Test fun duplicatesFailedWritesAndRemovalKeepSelectionConsistent() {
+        val store = Store()
+        val controller = FocusController(store)
+        val definition = decodeTheme(sample)
+        assertTrue(controller.selectTheme(BuiltinTheme.Aero.id))
+        assertEquals(BuiltinTheme.Aero.id, FocusController(store).journal.value.preferences.theme.activeId)
+        assertNull(controller.importTheme(definition))
+        val before = controller.journal.value.preferences.theme
+        assertNotNull(controller.importTheme(definition.copy(name = "TIDEPOOL")))
+        assertNotNull(controller.importTheme(definition.copy(name = "Nord")))
+        store.fail = true
+        assertNotNull(controller.importTheme(definition.copy(name = "Other")))
+        assertFalse(controller.removeTheme(before.activeId))
+        assertEquals(before, controller.journal.value.preferences.theme)
+        store.fail = false
+        assertTrue(controller.removeTheme(before.activeId))
+        assertEquals(ThemeSettings(), FocusController(store).journal.value.preferences.theme)
+    }
+
+    @Test fun backupsReadLegacyPreferencesAndRoundTripTheSelectedImport() {
+        val legacy = """{"format":"day-dial-backup","journal":{"schemaVersion":2,"entries":[],"categories":[],"preferences":{"focusMinutes":40}}}"""
+        val original = decodeBackup(legacy)
+        assertEquals(ThemeSettings(), original.preferences.theme)
+        val controller = FocusController(Store())
+        assertTrue(controller.restoreBackup(original))
+        assertNull(controller.importTheme(decodeTheme(sample)))
+        val restored = decodeBackup(controller.exportBackup()).preferences
+        assertEquals(40, restored.focusMinutes)
+        assertEquals(controller.journal.value.preferences.theme, restored.theme)
+    }
+
+    @Test fun bundledThemesKeepTextAndPhaseLabelsReadable() {
+        for (theme in BuiltinTheme.entries.filterNot { it == BuiltinTheme.System }) {
+            val palette = themeColors(ThemeSettings(theme.id), darkSystem = false)
+            val pairs = listOf(
+                palette.onSurface to palette.surface, palette.onSurface to palette.background,
+                palette.onSurfaceVariant to palette.surface, palette.onPrimary to palette.primary,
+                palette.onPrimaryContainer to palette.primaryContainer, palette.primary to palette.primaryContainer,
+                palette.secondary to palette.secondaryContainer, palette.tertiary to palette.tertiaryContainer,
+            )
+            pairs.forEach { (text, background) ->
+                val light = maxOf(text.luminance(), background.luminance())
+                val dark = minOf(text.luminance(), background.luminance())
+                val ratio = (light + .05f) / (dark + .05f)
+                assertTrue(ratio >= 4.5f, "${theme.title}: $text on $background has contrast $ratio")
+            }
+        }
+    }
+}

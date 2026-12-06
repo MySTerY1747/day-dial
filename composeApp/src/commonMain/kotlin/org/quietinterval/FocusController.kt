@@ -262,6 +262,32 @@ class FocusController(
         return preferences.isValid && save(data.value.copy(preferences = preferences))
     }
 
+    internal fun selectTheme(id: String): Boolean {
+        val preferences = data.value.preferences
+        if (!preferences.theme.contains(id)) return false
+        return savePreferences(preferences.copy(theme = preferences.theme.copy(selectedId = id)))
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
+    internal fun importTheme(definition: ThemeDefinition): String? {
+        val preferences = data.value.preferences
+        val theme = preferences.theme
+        if (!definition.isValid) return "This theme has invalid color settings."
+        theme.importProblem(definition.name)?.let { return it }
+        val id = "imported:${Uuid.random()}"
+        val updated = ThemeSettings(id, theme.imported + ImportedTheme(id, definition))
+        return if (savePreferences(preferences.copy(theme = updated))) null else "The theme could not be saved."
+    }
+
+    internal fun removeTheme(id: String): Boolean {
+        val preferences = data.value.preferences
+        val theme = preferences.theme
+        if (theme.imported.none { it.id == id }) return false
+        val selectedId = if (theme.selectedId == id) BuiltinTheme.System.id else theme.selectedId
+        val updated = ThemeSettings(selectedId, theme.imported.filterNot { it.id == id })
+        return savePreferences(preferences.copy(theme = updated))
+    }
+
     internal fun exportBackup(): String {
         check(readable.value)
         return encodeBackup(data.value)

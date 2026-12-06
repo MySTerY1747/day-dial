@@ -15,6 +15,18 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation k
 
 Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is the default and includes an exact readout beneath the hands. Enable **Show second hand** to add the second hand. Turn off **Today overview** for the timer-only layout. **Phase animations** controls the brief visual cue when a phase begins.
 
+Under **Settings → Appearance → Theme**, choose System, Nord, GTK-Adwaita, macOS Liquid Glass, or Frutiger Aero. System uses Day Dial's default palettes and follows the OS. Nord is dark, and the other bundled palettes are light. Liquid Glass and Frutiger Aero use cross-platform Compose effects. Design references include the [Nord palette](https://www.nordtheme.com/docs/colors-and-palettes/), [GNOME's Adwaita guidelines](https://developer.gnome.org/hig/guidelines/ui-styling.html), and [Apple's materials guidelines](https://developer.apple.com/design/human-interface-guidelines/materials).
+
+**Import theme** reads a UTF-8 JSON file up to 8 KiB. A successful import selects the theme. Day Dial keeps up to 24 imports and rejects duplicate names, including bundled theme names, regardless of case. **Remove** deletes an import and selects System if it was active. Backups include your imports and selection.
+
+Start with the [Tidepool example](examples/day-dial-theme-tidepool.json). Set `version` to `1`, a trimmed `name` of 1–40 characters, and `base` to `"light"` or `"dark"`. Include one or more overrides in `colors`. Each value is an opaque `#RRGGBB` color. Omitted tokens inherit the base palette. Theme definitions accept these tokens:
+
+- `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer` for focus and selected controls.
+- `secondary`, `secondaryContainer` for overtime, and `tertiary`, `tertiaryContainer` for breaks.
+- `background`, `surface`, `onSurface`, `surfaceVariant`, `onSurfaceVariant`, `surfaceContainer`, `surfaceContainerHigh`, `outline`, `outlineVariant`, and `error` for surfaces, text, borders, and errors.
+
+Pair accent and container colors for readable phase labels. Test your overrides in the timer and journal before sharing the file.
+
 Under **Settings → Focus presets**, save a name and starting durations for focus and both breaks. Pick **Presets** on the idle timer to load those durations. Changing the timer afterwards keeps the saved preset available for next time.
 
 Under **Settings → Chimes**, choose a sound and volume separately for focus and breaks. Use **Preview** to hear each choice, then select **Save chimes**. Set either volume to zero to mute that phase, or turn off **Alert sound** to mute both.

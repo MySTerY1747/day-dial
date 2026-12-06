@@ -60,10 +60,11 @@ fun QuietIntervalApp(
     val today = remember(now / 60_000) { localDay(now) }
     LaunchedEffect(timerRequest) { if (timerRequest > 0) page = Page.Timer }
 
-    IntervalTheme {
+    IntervalTheme(journal.preferences.theme) {
         BoxWithConstraints(
             modifier.fillMaxSize().background(Paper).windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
+            ThemeBackdrop()
             val sidebar = maxWidth >= 840.dp
             val body: @Composable (Modifier) -> Unit = { viewport ->
                 key(page) {
@@ -107,7 +108,7 @@ fun QuietIntervalApp(
             if (sidebar) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.width(176.dp).fillMaxHeight().background(SurfaceColor).padding(13.dp),
+                        Modifier.width(176.dp).fillMaxHeight().navigationSurface().padding(13.dp),
                         verticalArrangement = Arrangement.spacedBy(17.dp),
                     ) {
                         Wordmark(Modifier.padding(vertical = 9.dp, horizontal = 3.dp))
@@ -119,10 +120,10 @@ fun QuietIntervalApp(
             } else {
                 Column(Modifier.fillMaxSize()) {
                     Row(
-                        Modifier.fillMaxWidth().background(SurfaceColor).padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().navigationSurface().padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) { Wordmark() }
-                    Box(Modifier.fillMaxWidth().background(SurfaceColor).padding(start = 12.dp, end = 12.dp, bottom = 7.dp)) {
+                    Box(Modifier.fillMaxWidth().navigationSurface().padding(start = 12.dp, end = 12.dp, bottom = 7.dp)) {
                         Navigation(page, vertical = false) { page = it }
                     }
                     HorizontalDivider(color = Line)
@@ -218,7 +219,7 @@ internal fun Heading(title: String, note: String? = null, compact: Boolean = fal
 @Composable
 internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.clip(CardShape).background(SurfaceColor).border(1.dp, Line, CardShape).padding(19.dp),
+        modifier.clip(CardShape).panelSurface().border(1.dp, Line, CardShape).padding(19.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp), content = content,
     )
 }

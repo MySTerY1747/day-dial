@@ -12,11 +12,11 @@ internal object BrowserBackupFiles : BackupFiles {
         return true
     }
 
-    override suspend fun open(): String? = suspendCancellableCoroutine { result ->
-        selectBackup(MAX_BACKUP_BYTES) { text, status ->
+    override suspend fun open(kind: JsonFileKind): String? = suspendCancellableCoroutine { result ->
+        selectJsonFile(kind.maxBytes) { text, status ->
             when (status) {
                 0 -> result.resume(text)
-                1 -> result.resumeWithException(BackupTooLarge())
+                1 -> result.resumeWithException(JsonFileTooLarge())
                 else -> result.resumeWithException(IllegalStateException("Could not read the selected file"))
             }
         }
@@ -69,4 +69,4 @@ private external fun downloadBackup(name: String, text: String)
         respond(null, 2);
     }
 }""")
-private external fun selectBackup(limit: Int, respond: (String?, Int) -> Unit)
+private external fun selectJsonFile(limit: Int, respond: (String?, Int) -> Unit)

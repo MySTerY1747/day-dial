@@ -205,7 +205,7 @@ fun main() {
                 Column(Modifier.fillMaxSize()) {
                     if (onMac) {
                         WindowDraggableArea(Modifier.fillMaxWidth().height(30.dp)) {
-                            IntervalTheme { Box(Modifier.fillMaxSize().background(SurfaceColor)) }
+                            IntervalTheme(journal.preferences.theme) { Box(Modifier.fillMaxSize().background(SurfaceColor)) }
                         }
                     }
                     val backupFiles = remember(window, store) { DesktopBackupFiles(window, store) }

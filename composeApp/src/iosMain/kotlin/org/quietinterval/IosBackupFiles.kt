@@ -41,13 +41,13 @@ internal class IosBackupFiles(private val presenter: UIViewController) : BackupF
         }
     }
 
-    override suspend fun open(): String? {
+    override suspend fun open(kind: JsonFileKind): String? {
         val url = pick(UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeJSON), asCopy = true)) ?: return null
         return withContext(Dispatchers.Default) {
             val handle = checkNotNull(NSFileHandle.fileHandleForReadingFromURL(url, error = null))
             try {
-                val data = checkNotNull(handle.readDataUpToLength((MAX_BACKUP_BYTES + 1).toULong(), error = null))
-                checkBackupSize(data.length.toLong())
+                val data = checkNotNull(handle.readDataUpToLength((kind.maxBytes + 1).toULong(), error = null))
+                kind.checkSize(data.length.toLong())
                 checkNotNull(NSString.create(data, NSUTF8StringEncoding)).toString()
             } finally {
                 handle.closeAndReturnError(null)
