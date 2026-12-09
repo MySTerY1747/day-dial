@@ -214,6 +214,9 @@ private fun AddSessionButton(enabled: Boolean, modifier: Modifier = Modifier, ad
     TextButton(
         onClick = add, enabled = enabled, contentPadding = PaddingValues(horizontal = 8.dp),
         modifier = modifier.semantics { contentDescription = "Add focus session" },
+        colors = if (LocalBuiltinTheme.current == BuiltinTheme.Pride) {
+            ButtonDefaults.textButtonColors(containerColor = SurfaceColor, disabledContainerColor = SurfaceColor)
+        } else ButtonDefaults.textButtonColors(),
     ) {
         Box(Modifier.size(22.dp).clip(CircleShape).background(AccentTint), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(12.dp)) {

@@ -22,7 +22,10 @@ internal val LocalInlineEditors = staticCompositionLocalOf { false }
 
 @Composable
 internal fun Heading(title: String, note: String? = null, compact: Boolean = false) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val backing = if (LocalBuiltinTheme.current == BuiltinTheme.Pride) {
+        Modifier.clip(ControlShape).background(SurfaceColor).padding(horizontal = 12.dp, vertical = 3.dp)
+    } else Modifier
+    Column(backing, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge.copy(
             fontWeight = FontWeight.SemiBold, letterSpacing = (-.7).sp,
             fontSize = if (compact) 27.sp else 33.sp,
@@ -146,6 +149,9 @@ internal fun CategoryPicker(
         OutlinedButton(
             onClick = { expanded = !expanded }, shape = ControlShape,
             modifier = Modifier.heightIn(min = 44.dp).testTag("category-picker"),
+            colors = if (LocalBuiltinTheme.current == BuiltinTheme.Pride) {
+                ButtonDefaults.outlinedButtonColors(containerColor = SurfaceColor)
+            } else ButtonDefaults.outlinedButtonColors(),
         ) {
             Text(label, maxLines = 1)
             Spacer(Modifier.width(8.dp))

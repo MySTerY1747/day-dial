@@ -1,20 +1,8 @@
 package org.quietinterval
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -25,15 +13,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
-import org.quietinterval.resources.Res
-import org.quietinterval.resources.brandi_carlile
-import org.quietinterval.resources.david_bowie
-import org.quietinterval.resources.elton_1975
-import org.quietinterval.resources.elton_1986
-import org.quietinterval.resources.freddie_mercury
-import org.quietinterval.resources.george_michael
 
 internal val PrideRainbow = listOf(
     Color(0xFFD22B63), Color(0xFFFF8641), Color(0xFFFFD44C), Color(0xFF36B882),
@@ -112,47 +91,6 @@ internal fun PrideFlagStrip(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-internal fun PrideEltonPhoto(modifier: Modifier) {
-    PridePhoto(Res.drawable.elton_1986, "Elton John at the 1986 Prince’s Trust Rock Gala", 7f, modifier)
-}
-
-private val prideLineup = listOf(
-    Res.drawable.freddie_mercury to "Freddie Mercury performing in 1977",
-    Res.drawable.david_bowie to "David Bowie performing as Ziggy Stardust",
-    Res.drawable.george_michael to "George Michael performing on the 25 Live tour",
-    Res.drawable.brandi_carlile to "Brandi Carlile performing at Chase Center",
-)
-
-@Composable
-internal fun PrideLineup(modifier: Modifier, rail: Boolean) {
-    val photosPerRow = if (rail) 2 else prideLineup.size
-    Column(modifier.padding(horizontal = 5.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (photos in prideLineup.chunked(photosPerRow)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                photos.forEachIndexed { index, (image, label) ->
-                    PridePhoto(image, label, if (index % 2 == 0) -6f else 6f,
-                        Modifier.weight(1f).aspectRatio(1.08f))
-                }
-            }
-        }
-        if (rail) {
-            PridePhoto(Res.drawable.elton_1975, "Elton John performing in 1975", -7f,
-                Modifier.fillMaxWidth().aspectRatio(800f / 540f))
-        }
-    }
-}
-
-@Composable
-private fun PridePhoto(photo: DrawableResource, description: String, tilt: Float, modifier: Modifier) {
-    val frame = RoundedCornerShape(5.dp)
-    Image(
-        painterResource(photo), contentDescription = description,
-        modifier = modifier.rotate(tilt).clip(frame).border(3.dp, Color.White, frame),
-        contentScale = ContentScale.Crop,
-    )
-}
-
 internal val PrideInterface = InterfaceStyle(
     typography = ThemeTypography(
         font = ThemeFont.Sans, heading = TypeStyle(font = ThemeFont.Serif, weight = 900, tracking = .7f),
@@ -186,6 +124,12 @@ internal val PrideInterface = InterfaceStyle(
     secondary = ControlStyle(
         normal = ControlPaint(fill = "#F3E3FF", ink = "#592475"),
         hovered = ControlPaint(fill = "#EAD0FF"), focused = ControlPaint(outline = "#6E3190"),
+    ),
+    chip = ControlStyle(
+        normal = ControlPaint(fill = "#FFF4FC"),
+        selected = ControlPaint(fill = "#FFD8F0"),
+        hovered = ControlPaint(fill = "#F1DFFF"),
+        focused = ControlPaint(outline = "#6E3190"),
     ),
     timerAdjust = ControlStyle(
         normal = ControlPaint(fill = "#D2F4FF", ink = "#195C78"),

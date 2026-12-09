@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -101,8 +102,12 @@ fun QuietIntervalApp(
                         if (pride) PrideFlagStrip(Modifier.fillMaxWidth().height(13.dp))
                         Navigation(page, vertical = true) { page = it }
                         if (pride) {
-                            Spacer(Modifier.weight(1f))
-                            PrideLineup(Modifier.fillMaxWidth(), rail = true)
+                            Box(
+                                Modifier.weight(1f).fillMaxWidth().clipToBounds(),
+                                contentAlignment = Alignment.BottomCenter,
+                            ) {
+                                PrideLineup(Modifier.fillMaxWidth().wrapContentHeight(unbounded = true), rail = true)
+                            }
                         }
                     }
                     VerticalDivider(color = Line)

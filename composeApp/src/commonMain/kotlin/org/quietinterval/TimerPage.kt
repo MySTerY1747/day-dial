@@ -59,6 +59,7 @@ internal fun TimerPage(
         } else transition.snapTo(0f)
     }
     Heading("Timer", compact = !wide)
+    if (wide && LocalBuiltinTheme.current == BuiltinTheme.Pride) PrideTimerPhotos()
 
     val controls: @Composable ColumnScope.() -> Unit = {
         if (active == null) {

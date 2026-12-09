@@ -63,6 +63,7 @@ internal fun TodayOverview(
                 action()
             }
         }
+        if (LocalBuiltinTheme.current == BuiltinTheme.Pride) PrideOverviewPhotos()
         val totals: @Composable (Modifier) -> Unit = { modifier ->
             PhaseTotal("Focus", todayReport.focusMillis, Accent, AccentTint, modifier, overview = style)
             PhaseTotal("Breaks", todayReport.breakMillis, MaterialTheme.colorScheme.tertiary,
