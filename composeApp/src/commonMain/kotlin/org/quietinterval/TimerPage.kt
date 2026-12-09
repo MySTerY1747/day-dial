@@ -4,9 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -63,7 +62,7 @@ internal fun TimerPage(
 
     val controls: @Composable ColumnScope.() -> Unit = {
         if (active == null) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 BlockKind.entries.forEach { option ->
                     TagButton(option.title, option == selected, {
                         selected = option
@@ -99,14 +98,13 @@ internal fun TimerPage(
         }
         val graphicEdge = lerp(Line, accent, .25f)
 
-        BoxWithConstraints(Modifier.fillMaxWidth().clip(CardShape)) {
+        val components = LocalThemeComponents.current
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             val spacious = maxWidth >= 480.dp
             val small = maxWidth < 350.dp
             val side = if (spacious) 70.dp else if (small) 47.dp else 52.dp
             Box(
-                Modifier.fillMaxWidth()
-                    .background(Brush.linearGradient(listOf(tint, SurfaceColor, SurfaceColor)))
-                    .border(1.dp, graphicEdge, CardShape),
+                Modifier.fillMaxWidth().themedPanel(tint, graphicEdge),
             ) {
                 Canvas(Modifier.matchParentSize()) {
                     val halo = Brush.radialGradient(
@@ -119,7 +117,7 @@ internal fun TimerPage(
                         drawRect(accent.copy(alpha = transition.value * .10f))
                         drawRoundRect(
                             color = accent.copy(alpha = transition.value * .65f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(components.panelRadius.dp.toPx()),
                             style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()),
                         )
                     }
@@ -203,13 +201,18 @@ internal fun TimerPage(
                                         largeDigits -> 61
                                         else -> 44
                                     }
+                                    val digits = ThemeInterface.typography.timerReadout
                                     Text(
                                         face.time,
-                                        style = TextStyle(
+                                        style = MaterialTheme.typography.bodyLarge.copy(
                                             color = Ink, fontSize = digitSize.sp, lineHeight = (digitSize + 5).sp,
                                             fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum",
                                             letterSpacing = (if (spacious) -5 else -2).sp, textAlign = TextAlign.Center,
-                                        ),
+                                        ).withTheme(digits, 112),
+                                        autoSize = if (digits != null || ThemeInterface.typography.font != null)
+                                            TextAutoSize.StepBased(minFontSize = 24.sp,
+                                                maxFontSize = (digits?.size ?: digitSize).coerceAtLeast(24).sp, stepSize = 1.sp)
+                                            else null,
                                         maxLines = 1,
                                     )
                                 }
@@ -220,11 +223,7 @@ internal fun TimerPage(
                             }
                         }
                         val track = lerp(Line, accent, .12f)
-                        Box(Modifier.fillMaxWidth(.79f).height(6.dp).clip(CircleShape).background(track)) {
-                            if (face.progress > 0f) {
-                                Box(Modifier.fillMaxWidth(face.progress).fillMaxHeight().clip(CircleShape).background(accent))
-                            }
-                        }
+                        TimerProgress(face.progress, track, accent)
                         if (active == null) {
                             if (!exactDuration) {
                                 TextButton(
@@ -255,7 +254,7 @@ internal fun TimerPage(
                         val next = active.nextPhase()
                         Column(
                             Modifier.widthIn(max = 366.dp).fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -366,15 +365,46 @@ internal fun TimerPage(
 }
 
 @Composable
+private fun TimerProgress(progress: Float, track: Color, accent: Color) {
+    val components = LocalThemeComponents.current
+    val segments = components.progressSegments
+    Row(
+        Modifier.fillMaxWidth(.79f).height(components.progressHeight.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (segments == 1) 0.dp else 3.dp),
+    ) {
+        repeat(segments) { index ->
+            val fill = (progress * segments - index).coerceIn(0f, 1f)
+            Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(track).testTag("timer-progress-segment")) {
+                if (fill > 0f) {
+                    Box(Modifier.fillMaxWidth(fill).fillMaxHeight().clip(CircleShape).background(accent))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TimeNudge(add: Boolean, width: Dp, enabled: Boolean, action: () -> Unit) {
-    val tint = if (enabled) Accent else Muted
+    val control = ThemeInterface.timerAdjust
+    val paint = control.paint(enabled = enabled)
+    val tint = paint.ink ?: if (enabled) Accent else Muted
+    val finish = LocalThemeComponents.current.buttonFinish
+    val highlight = enabled && finish.hasHighlight
+    val shape = control.shapeOr(ControlShape)
+    val defaults = ButtonDefaults.filledTonalButtonColors()
     FilledTonalButton(
-        onClick = action, enabled = enabled,
+        onClick = action, enabled = enabled, interactionSource = paint.source,
         modifier = Modifier.width(width).height(if (width >= 65.dp) 69.dp else 55.dp)
-            .testTag(if (add) "add-time" else "subtract-time")
+            .then(if (highlight) Modifier.clip(shape).componentFill(finish, paint.fill ?: SurfaceColor) else Modifier)
+            .then(paint.border(shape)).testTag(if (add) "add-time" else "subtract-time")
             .semantics { contentDescription = if (add) "Add five minutes" else "Subtract five minutes" },
-        colors = ButtonDefaults.filledTonalButtonColors(containerColor = SurfaceColor, contentColor = Ink),
-        shape = ControlShape, contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (highlight) Color.Transparent else paint.fill ?: SurfaceColor,
+            contentColor = paint.ink ?: Ink, disabledContainerColor = paint.fill ?: defaults.disabledContainerColor,
+            disabledContentColor = paint.ink ?: defaults.disabledContentColor,
+        ),
+        elevation = if (finish == ThemeFinish.Raised) ButtonDefaults.filledTonalButtonElevation(defaultElevation = 3.dp) else null,
+        shape = shape, contentPadding = PaddingValues(0.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Canvas(Modifier.size(17.dp)) {
@@ -382,7 +412,9 @@ private fun TimeNudge(add: Boolean, width: Dp, enabled: Boolean, action: () -> U
                 drawLine(tint, Offset(1.dp.toPx(), center.y), Offset(size.width - 1.dp.toPx(), center.y), stroke, StrokeCap.Round)
                 if (add) drawLine(tint, Offset(center.x, 1.dp.toPx()), Offset(center.x, size.height - 1.dp.toPx()), stroke, StrokeCap.Round)
             }
-            Text("5 min", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1)
+            Text("5 min", style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
+            ).withTheme(control?.label, 14), maxLines = 1)
         }
     }
 }

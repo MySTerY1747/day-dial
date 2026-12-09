@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,14 +52,39 @@ internal fun TodayOverview(
     val direction = journal.preferences.timelineDirection
     val expand = direction == TimelineDirection.Vertical && minimumVerticalHeight > 0.dp
     val panelSize = if (expand) Modifier.heightIn(min = minimumVerticalHeight) else Modifier
+    val style = ThemeInterface.overview
     Panel(Modifier.fillMaxWidth().then(panelSize).testTag("today-overview")) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { PanelTitle("Today") }
-            TextButton(onClick = openJournal) { Text("Open journal") }
+        val title: @Composable () -> Unit = {
+            Text("Today", color = Ink, style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+            ).withTheme(ThemeInterface.typography.panelTitle, 30).withTheme(style.title, 30))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            PhaseTotal("Focus", todayReport.focusMillis, Accent, AccentTint, Modifier.weight(1f))
-            PhaseTotal("Breaks", todayReport.breakMillis, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
+        val action: @Composable () -> Unit = { OverviewAction(style, openJournal) }
+        if (style.header == OverviewHeader.Stacked) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                title()
+                action()
+                HorizontalDivider(color = Line)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) { title() }
+                action()
+            }
+        }
+        val totals: @Composable (Modifier) -> Unit = { modifier ->
+            PhaseTotal("Focus", todayReport.focusMillis, Accent, AccentTint, modifier, overview = style)
+            PhaseTotal("Breaks", todayReport.breakMillis, MaterialTheme.colorScheme.tertiary,
+                MaterialTheme.colorScheme.tertiaryContainer, modifier, overview = style)
+        }
+        if (style.totals == TotalsLayout.Rows) {
+            Column(verticalArrangement = Arrangement.spacedBy(style.gap.dp)) { totals(Modifier.fillMaxWidth()) }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(style.gap.dp)) {
+                totals(Modifier.weight(1f))
+            }
         }
         TodayFocusGoal(journal, today, second, zone)
         Text(
@@ -66,7 +94,7 @@ internal fun TodayOverview(
         PhaseTimeline(
             entries, TimeSpan(second - range.millis, second), zone, direction, "Now",
             verticalPlot = if (expand) Modifier.weight(1f) else Modifier.height(154.dp),
-            liveEntryId = journal.active?.id,
+            liveEntryId = journal.active?.id, overview = style,
         ) { edit ->
             val current = controller.journal.value
             val entry = current.entries.firstOrNull { it.id == edit.entry.id && it.window == edit.entry.window }
@@ -80,24 +108,71 @@ internal fun TodayOverview(
 }
 
 @Composable
+private fun OverviewAction(style: OverviewStyle, openJournal: () -> Unit) {
+    val paint = style.action.paint()
+    val shape = style.action.shapeOr(MaterialTheme.shapes.extraLarge)
+    TextButton(
+        onClick = openJournal, modifier = Modifier.heightIn(min = 44.dp).then(paint.border(shape)),
+        shape = shape, interactionSource = paint.source,
+        colors = ButtonDefaults.textButtonColors(containerColor = paint.fill ?: Color.Transparent, contentColor = paint.ink ?: Accent),
+    ) {
+        Text("Open journal", style = labelStyle(style.actionLabel ?: style.action?.label, 18))
+    }
+}
+
+@Composable
 internal fun PhaseTotal(
     name: String, millis: Long, color: Color, tint: Color, modifier: Modifier = Modifier, comparison: String? = null,
+    overview: OverviewStyle = OverviewStyle.Default,
 ) {
-    Column(
-        modifier.clip(ControlShape).background(tint).padding(horizontal = 10.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
+    val typography = MaterialTheme.typography
+    val shape = ControlShape
+    val compact = overview.totals == TotalsLayout.Rows
+    val tiles = overview.totals == TotalsLayout.Tiles
+    val label: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(color))
-            Text(name, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.size(overview.markerSize.dp).clip(CircleShape).background(color))
+            Text(name, color = color, style = typography.bodyLarge.copy(
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            ).withTheme(overview.totalLabel, 20))
         }
-        Text(
-            focusTime(millis), color = Ink, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
-            maxLines = 1, softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 27.sp, stepSize = 1.sp),
-        )
-        if (comparison != null) Text(comparison, color = Muted, fontSize = 12.sp)
+    }
+    val duration: @Composable (Modifier) -> Unit = { textModifier ->
+        BoxWithConstraints(textModifier) {
+            val text = focusTime(millis)
+            val preferredSize = overview.duration?.size ?: if (compact) 19 else 27
+            val widthLimit = (maxWidth.value / (text.length * .68f)).toInt().coerceAtLeast(11)
+            Text(
+                text, modifier = Modifier.fillMaxWidth(), color = Ink,
+                textAlign = when {
+                    compact -> TextAlign.End
+                    tiles -> TextAlign.Center
+                    else -> TextAlign.Start
+                },
+                style = typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+                    .withTheme(overview.duration),
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp,
+                    maxFontSize = minOf(preferredSize, widthLimit).coerceAtLeast(11).sp, stepSize = 1.sp),
+            )
+        }
+    }
+    val container = modifier.clip(shape).componentFill(overview.tileFinish, tint)
+        .padding(horizontal = 10.dp, vertical = if (compact) 7.dp else 12.dp)
+    if (compact) {
+        Row(container, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { label() }
+            duration(Modifier.weight(1.25f))
+        }
+    } else {
+        Column(container, verticalArrangement = Arrangement.spacedBy(if (tiles) 9.dp else 5.dp),
+            horizontalAlignment = if (tiles) Alignment.CenterHorizontally else Alignment.Start,
+        ) {
+            if (tiles) duration(Modifier)
+            label()
+            if (!tiles) duration(Modifier)
+            if (comparison != null) Text(comparison, color = Muted, fontSize = 12.sp)
+        }
     }
 }
 
@@ -105,6 +180,7 @@ internal fun PhaseTotal(
 internal fun PhaseTimeline(
     entries: List<Entry>, window: TimeSpan, zone: TimeZone, direction: TimelineDirection, lastLabel: String? = null,
     verticalPlot: Modifier = Modifier.height(154.dp), liveEntryId: String? = null,
+    overview: OverviewStyle = OverviewStyle.Default,
     onReschedule: ((TimelineDrag) -> String?)? = null,
 ) {
     var drag by remember(direction) { mutableStateOf<TimelineDrag?>(null) }
@@ -127,8 +203,8 @@ internal fun PhaseTimeline(
     val grid = Line
     val vertical = direction == TimelineDirection.Vertical
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        TimelineLegend("Focus", ink)
-        TimelineLegend("Break", rest)
+        TimelineLegend("Focus", ink, overview)
+        TimelineLegend("Break", rest, overview)
     }
     val plot: @Composable (Modifier) -> Unit = { modifier ->
         Canvas(
@@ -139,7 +215,7 @@ internal fun PhaseTimeline(
             val length = if (vertical) size.height else size.width
             val breadth = if (vertical) size.width else size.height
             if (length < 1f || breadth < 1f) return@Canvas
-            val thickness = minOf((if (vertical) 26.dp else 12.dp).toPx(), breadth)
+            val thickness = minOf((overview.trackWidth?.dp ?: if (vertical) 26.dp else 12.dp).toPx(), breadth)
             val cross = (breadth - thickness) / 2
             fun pixel(time: Long) = visibleTime.timelinePixel(time, length)
             fun point(time: Float, across: Float): Offset =
@@ -147,10 +223,14 @@ internal fun PhaseTimeline(
             fun trackSize(span: Float): Size = if (vertical) Size(thickness, span) else Size(span, thickness)
             for (tick in 0..4) {
                 val at = (length - 1f).coerceAtLeast(0f) * tick / 4
-                drawLine(grid, point(at, 0f), point(at, breadth), 1.dp.toPx())
+                when (overview.guides) {
+                    TimelineGuides.Grid -> drawLine(grid, point(at, 0f), point(at, breadth), 1.dp.toPx())
+                    TimelineGuides.Ticks -> drawLine(grid, point(at, 0f), point(at, minOf(10.dp.toPx(), breadth)), 2.dp.toPx())
+                    TimelineGuides.None -> Unit
+                }
             }
             val track = Rect(point(0f, cross), trackSize(length))
-            val radius = CornerRadius(thickness / 2)
+            val radius = CornerRadius(if (overview.roundTrack) thickness / 2 else 0f)
             drawRoundRect(grid, track.topLeft, track.size, radius)
             val clip = Path().apply { addRoundRect(RoundRect(track, radius)) }
             clipPath(clip) {
@@ -167,7 +247,8 @@ internal fun PhaseTimeline(
         for (tick in 0..4 step (if (vertical) 1 else 2)) {
             val time = visibleTime.from + visibleTime.millis * tick / 4
             val label = if (tick == 4) lastLabel ?: clockLabel(time, zone) else clockLabel(time, zone)
-            Text(label, color = Muted, fontSize = 11.sp)
+            Text(label, color = Muted, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp)
+                .withTheme(overview.timelineLabel, 16))
         }
     }
     if (vertical) {
@@ -191,9 +272,10 @@ internal fun PhaseTimeline(
 }
 
 @Composable
-internal fun TimelineLegend(title: String, tint: Color) {
+internal fun TimelineLegend(title: String, tint: Color, overview: OverviewStyle = OverviewStyle.Default) {
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(tint))
-        Text(title, color = Muted, fontSize = 12.sp)
+        Box(Modifier.size(overview.markerSize.dp).clip(CircleShape).background(tint))
+        Text(title, color = Muted, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)
+            .withTheme(overview.timelineLabel, 16))
     }
 }

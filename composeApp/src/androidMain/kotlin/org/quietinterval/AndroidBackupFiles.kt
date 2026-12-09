@@ -31,7 +31,7 @@ internal fun rememberAndroidBackupFiles(resolver: ContentResolver): BackupFiles 
                 return true
             }
 
-            override suspend fun open(): String? {
+            override suspend fun open(kind: JsonFileKind): String? {
                 val uri = picker.launch { openDocument.launch(arrayOf("*/*")) } ?: return null
                 return withContext(Dispatchers.IO) {
                     checkNotNull(resolver.openInputStream(uri)).use { input ->
@@ -40,10 +40,10 @@ internal fun rememberAndroidBackupFiles(resolver: ContentResolver): BackupFiles 
                         while (true) {
                             val count = input.read(buffer)
                             if (count < 0) break
-                            checkBackupSize(output.size().toLong() + count)
+                            kind.checkSize(output.size().toLong() + count)
                             output.write(buffer, 0, count)
                         }
-                        output.toByteArray().backupText()
+                        output.toByteArray().jsonText(kind)
                     }
                 }
             }

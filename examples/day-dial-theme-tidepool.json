@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "name": "Tidepool",
+  "base": "dark",
+  "colors": {
+    "primary": "#9AE4DB",
+    "onPrimary": "#14362F",
+    "primaryContainer": "#204B46",
+    "onPrimaryContainer": "#C6F7EF",
+    "secondary": "#FFD19D",
+    "secondaryContainer": "#473627",
+    "tertiary": "#C8E8A0",
+    "tertiaryContainer": "#34482D",
+    "background": "#142727",
+    "surface": "#1D3334",
+    "onSurface": "#E5F5F1",
+    "surfaceVariant": "#293E40",
+    "onSurfaceVariant": "#BDD2CF",
+    "outline": "#899F9E",
+    "outlineVariant": "#405759",
+    "surfaceContainer": "#233A3B",
+    "surfaceContainerHigh": "#2D4547",
+    "error": "#FFB1BC"
+  },
+  "components": {
+    "panelRadius": 16,
+    "controlRadius": 9,
+    "chipRadius": 8,
+    "panelBorder": 2,
+    "panelFinish": "raised",
+    "buttonFinish": "raised",
+    "dialFinish": "raised",
+    "dialMarks": "dots",
+    "progressHeight": 9,
+    "progressSegments": 8,
+    "interfaceStyle": {
+      "typography": {
+        "font": "sans",
+        "heading": {
+          "weight": 800,
+          "tracking": -0.4
+        },
+        "button": {
+          "size": 14,
+          "weight": 700
+        }
+      },
+      "navigation": {
+        "railWidth": 206,
+        "gap": 9,
+        "itemHeight": 68,
+        "iconSize": 23,
+        "layout": "tiles",
+        "selection": "outline",
+        "label": {
+          "size": 13,
+          "tracking": 0.5
+        },
+        "selectedLabel": {
+          "weight": 800
+        },
+        "control": {
+          "radius": 13,
+          "hovered": {
+            "fill": "#354D4E"
+          },
+          "focused": {
+            "outline": "#9AE4DB"
+          },
+          "pressed": {
+            "fill": "#2A4948"
+          }
+        }
+      },
+      "overview": {
+        "header": "stacked",
+        "totals": "rows",
+        "trackWidth": 8,
+        "roundTrack": false,
+        "guides": "ticks",
+        "duration": {
+          "font": "mono",
+          "size": 22
+        },
+        "timelineLabel": {
+          "font": "mono",
+          "size": 11
+        },
+        "action": {
+          "radius": 8,
+          "normal": {
+            "fill": "#204B46",
+            "ink": "#C6F7EF"
+          },
+          "focused": {
+            "outline": "#9AE4DB"
+          }
+        }
+      },
+      "primary": {
+        "radius": 7,
+        "hovered": {
+          "fill": "#BAF4ED",
+          "ink": "#14362F"
+        },
+        "focused": {
+          "outline": "#9AE4DB"
+        },
+        "pressed": {
+          "fill": "#80C8BF",
+          "ink": "#14362F"
+        }
+      }
+    }
+  }
+}

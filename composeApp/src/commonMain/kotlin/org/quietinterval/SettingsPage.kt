@@ -83,6 +83,7 @@ internal fun SettingsPage(
         FocusGoalSettings(current.focusGoal) { controller.savePreferences(current.copy(focusGoal = it)) }
         Panel(Modifier.fillMaxWidth().testTag("appearance-settings")) {
             PanelTitle("Appearance")
+            ThemePicker(current.theme, controller)
             Text("Clock face", color = Ink, fontSize = 15.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 ClockStyle.entries.forEach { style ->

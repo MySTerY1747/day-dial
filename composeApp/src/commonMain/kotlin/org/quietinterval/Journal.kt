@@ -63,13 +63,14 @@ data class Preferences(
     val showMenuBarTimerText: Boolean = true,
     val focusChime: Chime = Chime(),
     val breakChime: Chime = Chime(),
+    val theme: ThemeSettings = ThemeSettings(),
 ) {
     internal val isValid: Boolean get() =
         BlockKind.entries.all { duration(it) in 1..MAX_MINUTES } &&
             focusGoal?.isValid != false &&
             focusPresets.all { it.isValid } &&
             focusPresets.distinctBy { it.name.lowercase() }.size == focusPresets.size &&
-            focusChime.volume in 0..100 && breakChime.volume in 0..100
+            focusChime.volume in 0..100 && breakChime.volume in 0..100 && theme.isValid
 
     internal fun chime(kind: BlockKind): Chime? =
         (if (kind == BlockKind.Focus) focusChime else breakChime).takeIf { sound && it.volume in 1..100 }

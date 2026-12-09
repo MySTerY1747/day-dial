@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import org.quietinterval.BackupFiles
+import org.quietinterval.JsonFileKind
 import org.quietinterval.BlockKind
 import org.quietinterval.FocusController
 import org.quietinterval.LocalBackupFiles
@@ -33,7 +34,7 @@ class BackupSettingsTest {
                 exported = text
                 return true
             }
-            override suspend fun open(): String? = selected
+            override suspend fun open(kind: JsonFileKind): String? = selected
         }
         val timer = FocusController(object : SnapshotStore {
             override fun read() = stored

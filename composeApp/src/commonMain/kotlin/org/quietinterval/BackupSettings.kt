@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 
 internal interface BackupFiles {
     suspend fun save(name: String, text: String): Boolean
-    suspend fun open(): String?
+    suspend fun open(kind: JsonFileKind): String?
 }
 
 internal val LocalBackupFiles = staticCompositionLocalOf<BackupFiles?> { null }
@@ -40,7 +40,7 @@ internal fun BackupSettings(controller: FocusController, ready: Boolean) {
                 action()
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: BackupTooLarge) {
+            } catch (_: JsonFileTooLarge) {
                 feedback = "Day Dial backups can be up to 64 MiB."
             } catch (_: Exception) {
                 feedback = failure
@@ -61,7 +61,7 @@ internal fun BackupSettings(controller: FocusController, ready: Boolean) {
             })
             Secondary("Restore backup", enabled = !busy && candidate == null, action = {
                 useFiles("Choose a readable Day Dial backup compatible with this version.") {
-                    files.open()?.let { text ->
+                    files.open(JsonFileKind.Backup)?.let { text ->
                         candidate = withContext(Dispatchers.Default) { decodeBackup(text) }
                     }
                 }

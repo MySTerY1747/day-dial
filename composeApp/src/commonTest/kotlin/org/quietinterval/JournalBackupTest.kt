@@ -110,9 +110,9 @@ class JournalBackupTest {
     }
 
     @Test fun byteLimitAndUtf8DecodingAreChecked() {
-        checkBackupSize(MAX_BACKUP_BYTES.toLong())
-        assertFailsWith<BackupTooLarge> { checkBackupSize(MAX_BACKUP_BYTES.toLong() + 1) }
-        assertFails { byteArrayOf(0xc3.toByte()).backupText() }
+        JsonFileKind.Backup.checkSize(JsonFileKind.Backup.maxBytes.toLong())
+        assertFailsWith<JsonFileTooLarge> { JsonFileKind.Backup.checkSize(JsonFileKind.Backup.maxBytes.toLong() + 1) }
+        assertFails { byteArrayOf(0xc3.toByte()).jsonText(JsonFileKind.Backup) }
     }
 
     @Test fun oversizedFocusRangesAreRejectedBeforeCalendarExpansion() {

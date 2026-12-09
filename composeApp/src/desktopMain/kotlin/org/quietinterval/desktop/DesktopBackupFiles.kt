@@ -3,8 +3,8 @@ package org.quietinterval.desktop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.quietinterval.BackupFiles
-import org.quietinterval.MAX_BACKUP_BYTES
-import org.quietinterval.backupText
+import org.quietinterval.JsonFileKind
+import org.quietinterval.jsonText
 import java.awt.FileDialog
 import java.awt.Frame
 import java.nio.file.Files
@@ -20,10 +20,10 @@ internal class DesktopBackupFiles(private val parent: Frame, private val store: 
         return true
     }
 
-    override suspend fun open(): String? {
-        val path = pick(FileDialog.LOAD, "Restore backup") ?: return null
+    override suspend fun open(kind: JsonFileKind): String? {
+        val path = pick(FileDialog.LOAD, kind.title) ?: return null
         return withContext(Dispatchers.IO) {
-            Files.newInputStream(path).use { it.readNBytes(MAX_BACKUP_BYTES + 1).backupText() }
+            Files.newInputStream(path).use { it.readNBytes(kind.maxBytes + 1).jsonText(kind) }
         }
     }
 

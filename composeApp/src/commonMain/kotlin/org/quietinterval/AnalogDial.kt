@@ -4,11 +4,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -28,6 +30,9 @@ import kotlin.math.sin
 
 @Composable
 internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondHand: Boolean, onDurationChange: ((Int) -> Unit)?) {
+    val components = LocalThemeComponents.current
+    val finish = components.dialFinish
+    val aero = LocalBuiltinTheme.current == BuiltinTheme.Aero
     val faceColor = SurfaceColor
     val ink = Ink
     val quietInk = Muted
@@ -80,16 +85,34 @@ internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondH
             Canvas(Modifier.fillMaxSize()) {
                 val radius = size.minDimension / 2
                 fun point(turns: Double, length: Float): Offset = center + dialPoint(turns, radius * length)
-                drawCircle(Brush.linearGradient(listOf(faceColor, lerp(faceColor, tint, .43f))), radius * .93f)
-                drawCircle(rim, radius * .93f, style = Stroke(1.7.dp.toPx()))
+                val dialColor = lerp(faceColor, tint, .43f)
+                val faceBrush = when {
+                    aero && finish == ThemeFinish.Glossy -> aeroGlass(dialColor)
+                    finish == ThemeFinish.Standard -> Brush.linearGradient(listOf(faceColor, dialColor))
+                    else -> finish.brush(dialColor)
+                }
+                drawCircle(faceBrush, radius * .93f)
+                if (finish.hasHighlight) {
+                    drawArc(Color.White, 200f, 140f, useCenter = false,
+                        topLeft = Offset(radius * .10f, radius * .10f),
+                        size = Size(radius * 1.80f, radius * 1.80f),
+                        style = Stroke(2.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+                val rimWidth = if (finish == ThemeFinish.Raised || finish == ThemeFinish.Glossy) 3.dp else 1.7.dp
+                drawCircle(rim, radius * .93f, style = Stroke(rimWidth.toPx()))
                 drawCircle(rim.copy(alpha = .32f), radius * .75f, style = Stroke(.7.dp.toPx()))
                 for (mark in 0 until 60) {
                     val major = mark % 5 == 0
-                    drawLine(
-                        if (major) quietInk else rim,
-                        point(mark / 60.0, if (major) .81f else .86f), point(mark / 60.0, .89f),
-                        (if (major) 1.6.dp else .8.dp).toPx(), StrokeCap.Round,
-                    )
+                    if (!major && components.dialMarks != DialMarks.Ticks) continue
+                    when (components.dialMarks) {
+                        DialMarks.Dots -> drawCircle(quietInk, 1.8.dp.toPx(), point(mark / 60.0, .86f))
+                        DialMarks.Ticks, DialMarks.Indices -> drawLine(
+                            if (major) quietInk else rim,
+                            point(mark / 60.0, if (major) .81f else .86f), point(mark / 60.0, .89f),
+                            (if (major) 1.6.dp else .8.dp).toPx(), StrokeCap.Round,
+                        )
+                    }
                 }
                 val hour = seconds / 43_200
                 val minute = seconds / 3_600
@@ -107,13 +130,17 @@ internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondH
                 drawCircle(accent, 4.4.dp.toPx())
                 drawCircle(faceColor, 1.5.dp.toPx())
             }
-            Text("12", Modifier.align(Alignment.TopCenter).padding(top = numeralInset), color = quietInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text("3", Modifier.align(Alignment.CenterEnd).padding(end = numeralInset), color = quietInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text("6", Modifier.align(Alignment.BottomCenter).padding(bottom = numeralInset), color = quietInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text("9", Modifier.align(Alignment.CenterStart).padding(start = numeralInset), color = quietInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            if (components.showDialNumerals) {
+                Text("12", Modifier.align(Alignment.TopCenter).padding(top = numeralInset), color = quietInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("3", Modifier.align(Alignment.CenterEnd).padding(end = numeralInset), color = quietInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("6", Modifier.align(Alignment.BottomCenter).padding(bottom = numeralInset), color = quietInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("9", Modifier.align(Alignment.CenterStart).padding(start = numeralInset), color = quietInk, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
         }
         val readout = displayedMinutes?.let { timerText(it * MINUTE_MS) } ?: face.time
-        Text(readout, color = Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            .withTheme(ThemeInterface.typography.timerReadout?.copy(size = null))
+        Text(readout, color = Muted, style = style)
         if (editable) Text("Drag the minute hand", color = Muted, fontSize = 11.sp)
     }
 }

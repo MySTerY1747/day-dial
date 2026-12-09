@@ -15,6 +15,43 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation k
 
 Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is the default and includes an exact readout beneath the hands. Enable **Show second hand** to add the second hand. Turn off **Today overview** for the timer-only layout. **Phase animations** controls the brief visual cue when a phase begins.
 
+Under **Settings → Appearance → Theme**, choose System, Nord, GTK-Adwaita, macOS Liquid Glass, or Frutiger Aero. System uses Day Dial's default palettes and follows the OS. Nord is dark, and the other bundled palettes are light. Liquid Glass and Frutiger Aero use cross-platform Compose effects. Design references include the [Nord palette](https://www.nordtheme.com/docs/colors-and-palettes/), [GNOME's Adwaita guidelines](https://developer.gnome.org/hig/guidelines/ui-styling.html), and [Apple's materials guidelines](https://developer.apple.com/design/human-interface-guidelines/materials).
+
+**Import theme** reads a UTF-8 JSON file up to 8 KiB. A successful import selects the theme. Day Dial keeps up to 24 imports and rejects duplicate names, including bundled theme names, regardless of case. **Remove** deletes an import and selects System if it was active. Backups include your imports and selection.
+
+Start with the [Tidepool example](examples/day-dial-theme-tidepool.json). Set `version` to `1`, a trimmed `name` of 1–40 characters, and `base` to `"light"` or `"dark"`. Include one or more overrides in `colors`. Each value is an opaque `#RRGGBB` color. Omitted tokens inherit the base palette. Theme definitions accept these tokens:
+
+- `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer` for focus and selected controls.
+- `secondary`, `secondaryContainer` for overtime, and `tertiary`, `tertiaryContainer` for breaks.
+- `background`, `surface`, `onSurface`, `surfaceVariant`, `onSurfaceVariant`, `surfaceContainer`, `surfaceContainerHigh`, `outline`, `outlineVariant`, and `error` for surfaces, text, borders, and errors.
+
+Add an optional `components` object to style the actual controls. All its fields are optional.
+
+| Fields | Values |
+| --- | --- |
+| `panelRadius`, `controlRadius`, `chipRadius` | Whole dp values of 0–36, 0–28, and 0–24 respectively. Omit `chipRadius` for capsules. |
+| `panelBorder` | 0–3 dp. |
+| `panelFinish`, `buttonFinish`, `dialFinish` | `standard`, `matte`, `raised`, `glass`, or `glossy`. Primary actions and timer adjustment buttons use `buttonFinish`. |
+| `dialMarks`, `showDialNumerals` | `ticks`, `indices`, or `dots`, and a separate boolean for the four dial numerals. |
+| `progressHeight`, `progressSegments` | Height of 3–14 dp and 1–12 segments. |
+
+Use `components.interfaceStyle` for per-component overrides. The Tidepool example configures both Home side panels and the primary button.
+
+| Section | Options |
+| --- | --- |
+| `typography` | Global `font` and role overrides for `heading`, `panelTitle`, `body`, `caption`, `button`, `chip`, and `timerReadout`. |
+| `navigation` | `railWidth` (148–248 dp), `gap` (2–14 dp), `itemHeight` (43–76 dp), `iconSize` (14–28 dp), `layout` (`leading`, `centered`, `tiles`), `selection` (`fill`, `bar`, `outline`), `label`, `selectedLabel`, and `control`. On narrow screens the rail becomes a top navigation row. |
+| `overview` | `header` (`inline` or `stacked`), `totals` (`columns`, `rows`, or `tiles`), `gap` (4–18 dp), `title`, `totalLabel`, `duration`, `timelineLabel`, `trackWidth` (5–32 dp), `roundTrack`, `guides` (`grid`, `ticks`, or `none`), `markerSize` (4–12 dp), `tileFinish`, `action`, and `actionLabel`. |
+| `primary`, `secondary`, `chip`, `timerAdjust` | Independent settings for the shared controls. |
+
+A type override can set `font` (`system`, `sans`, `serif`, or `mono`), `size` in sp, `weight` (100–900 in steps of 100), and `tracking` (−1 to 2 sp). Supported sizes are 10–40 sp, with navigation limited to 18 sp and digital timer text accepting 24–112 sp. Components may fit text to their available space. Font families use the platform's local defaults.
+
+A control override can set `radius` (0–32 dp), `label`, and optional `normal`, `selected`, `hovered`, `focused`, `pressed`, and `disabled` paints. Each paint accepts `fill`, `ink`, and `outline` in `#RRGGBB`. Enabled states layer in that order from normal to pressed. The disabled state uses its own paint. Pair fills and text colors for contrast.
+
+Older themes still use their original component defaults. Experimental component fields are optional extensions to version 1. Older builds can read journals and backups with these fields, using the older appearance for those themes.
+
+Pair accent and container colors for readable phase labels. Test your overrides in the timer and journal before sharing the file.
+
 Under **Settings → Focus presets**, save a name and starting durations for focus and both breaks. Pick **Presets** on the idle timer to load those durations. Changing the timer afterwards keeps the saved preset available for next time.
 
 Under **Settings → Chimes**, choose a sound and volume separately for focus and breaks. Use **Preview** to hear each choice, then select **Save chimes**. Set either volume to zero to mute that phase, or turn off **Alert sound** to mute both.
