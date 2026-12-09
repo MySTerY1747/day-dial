@@ -67,6 +67,7 @@ internal fun themeColors(settings: ThemeSettings, darkSystem: Boolean): ColorSch
         BuiltinTheme.Adwaita.id -> AdwaitaColors
         BuiltinTheme.LiquidGlass.id -> GlassColors
         BuiltinTheme.Aero.id -> AeroColors
+        BuiltinTheme.Pride.id -> PrideColors
         else -> settings.imported.firstOrNull { it.id == id }?.definition?.colorScheme()
             ?: if (darkSystem) Dark else Light
     }
@@ -211,4 +212,26 @@ private val AeroColors = Light.copy(
     surfaceContainerHigh = Color(0xFFDCF4F8),
     error = Color(0xFF9A2946),
     onBackground = Color(0xFF10384C),
+)
+
+private val PrideColors = Light.copy(
+    primary = Color(0xFF790F70),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFDBF1),
+    onPrimaryContainer = Color(0xFF64144D),
+    secondary = Color(0xFF832850),
+    secondaryContainer = Color(0xFFFFDEEB),
+    tertiary = Color(0xFF195C78),
+    tertiaryContainer = Color(0xFFD2F4FF),
+    background = Color(0xFFFDEAF8),
+    surface = Color(0xFFFFF8FD),
+    onSurface = Color(0xFF341A42),
+    onBackground = Color(0xFF341A42),
+    surfaceVariant = Color(0xFFF4E5FA),
+    onSurfaceVariant = Color(0xFF60486E),
+    outline = Color(0xFF886392),
+    outlineVariant = Color(0xFFE5BCDF),
+    surfaceContainer = Color(0xFFFFECF9),
+    surfaceContainerHigh = Color(0xFFF6E2FC),
+    error = Color(0xFF9B244D),
 )

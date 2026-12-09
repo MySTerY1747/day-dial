@@ -12,6 +12,7 @@ internal enum class BuiltinTheme(val id: String, val title: String) {
     Adwaita("builtin:adwaita", "GTK-Adwaita"),
     LiquidGlass("builtin:liquid-glass", "macOS Liquid Glass"),
     Aero("builtin:frutiger-aero", "Frutiger Aero"),
+    Pride("builtin:pride", "Pride"),
 }
 
 @Serializable

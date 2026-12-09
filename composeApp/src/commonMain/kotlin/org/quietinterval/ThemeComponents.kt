@@ -56,6 +56,7 @@ internal fun ThemeSettings.resolveComponents(): ThemeComponents {
         BuiltinTheme.Adwaita.id -> AdwaitaComponents
         BuiltinTheme.LiquidGlass.id -> GlassComponents
         BuiltinTheme.Aero.id -> AeroComponents
+        BuiltinTheme.Pride.id -> PrideComponents
         else -> imported.firstOrNull { it.id == id }?.definition?.components ?: ThemeComponents()
     }
 }
@@ -86,4 +87,11 @@ private val AeroComponents = ThemeComponents(
     panelRadius = 28, controlRadius = 23, panelBorder = 2,
     panelFinish = ThemeFinish.Glossy, buttonFinish = ThemeFinish.Glossy, dialFinish = ThemeFinish.Glossy,
     dialMarks = DialMarks.Dots, progressHeight = 10, progressSegments = 8,
+)
+
+private val PrideComponents = ThemeComponents(
+    interfaceStyle = PrideInterface,
+    panelRadius = 30, controlRadius = 24, panelBorder = 2,
+    panelFinish = ThemeFinish.Glass, buttonFinish = ThemeFinish.Glossy, dialFinish = ThemeFinish.Glass,
+    dialMarks = DialMarks.Dots, progressHeight = 9, progressSegments = 6,
 )

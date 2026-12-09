@@ -34,6 +34,8 @@ class ThemePickerTest {
         fun tap(label: String) = onNodeWithText(label).performScrollTo().performClick()
         onNodeWithTag("settings").performClick()
         tap("System")
+        tap("Pride")
+        assertEquals(BuiltinTheme.Pride.id, controller.journal.value.preferences.theme.activeId)
         tap("Frutiger Aero")
         assertEquals(BuiltinTheme.Aero.id, controller.journal.value.preferences.theme.activeId)
         onNodeWithTag("timer").performClick()
