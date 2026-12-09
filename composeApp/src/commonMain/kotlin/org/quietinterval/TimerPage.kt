@@ -132,6 +132,13 @@ internal fun TimerPage(
                         }
                     }
                 }
+                if (LocalBuiltinTheme.current == BuiltinTheme.Pride) {
+                    PrideFlagStrip(Modifier.fillMaxWidth().height(7.dp).align(Alignment.TopCenter))
+                    PrideParadeSticker(
+                        Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 12.dp)
+                            .size(if (spacious) 96.dp else 58.dp),
+                    )
+                }
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = if (spacious) 30.dp else 13.dp)
                         .padding(top = if (spacious) 24.dp else 17.dp, bottom = if (spacious) 27.dp else 19.dp),

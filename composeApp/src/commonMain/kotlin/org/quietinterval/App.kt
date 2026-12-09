@@ -48,6 +48,7 @@ fun QuietIntervalApp(
             modifier.fillMaxSize().background(Paper).windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             ThemeBackdrop()
+            val pride = LocalBuiltinTheme.current == BuiltinTheme.Pride
             val navigation = ThemeInterface.navigation
             val railWidth = navigation.railWidth.dp
             val sidebar = maxWidth >= maxOf(840.dp, railWidth + 664.dp)
@@ -97,7 +98,12 @@ fun QuietIntervalApp(
                         verticalArrangement = Arrangement.spacedBy(17.dp),
                     ) {
                         Wordmark(Modifier.padding(vertical = 9.dp, horizontal = 3.dp))
+                        if (pride) PrideFlagStrip(Modifier.fillMaxWidth().height(13.dp))
                         Navigation(page, vertical = true) { page = it }
+                        if (pride) {
+                            Spacer(Modifier.weight(1f))
+                            PrideParadeSticker(Modifier.fillMaxWidth().height(156.dp))
+                        }
                     }
                     VerticalDivider(color = Line)
                     body(Modifier.weight(1f).fillMaxHeight())
@@ -111,6 +117,7 @@ fun QuietIntervalApp(
                     Box(Modifier.fillMaxWidth().navigationSurface().padding(start = 12.dp, end = 12.dp, bottom = 7.dp)) {
                         Navigation(page, vertical = false) { page = it }
                     }
+                    if (pride) PrideFlagStrip(Modifier.fillMaxWidth().height(9.dp))
                     HorizontalDivider(color = Line)
                     body(Modifier.weight(1f).fillMaxWidth())
                 }
