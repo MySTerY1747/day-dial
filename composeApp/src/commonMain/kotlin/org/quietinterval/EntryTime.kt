@@ -12,11 +12,11 @@ internal fun Journal.entryTimeError(window: TimeSpan, now: Long, except: String?
     window.millis == 0L -> "End must be later than start."
     window.until > now -> "Use an end time in the past."
     entries.any { entry ->
-        entry.id != except && (entry.window.overlap(window).millis > 0 ||
-            entry.spans.orEmpty().any { it.overlap(window).millis > 0 })
+        entry.id != except && (entry.window.overlapMillis(window) > 0 ||
+            entry.spans.orEmpty().any { it.overlapMillis(window) > 0 })
     } || active?.let { block ->
-        TimeSpan(block.startedAt, now).overlap(window).millis > 0 ||
-            block.spans(now).any { it.overlap(window).millis > 0 }
+        TimeSpan(block.startedAt, now).overlapMillis(window) > 0 ||
+            block.spans(now).any { it.overlapMillis(window) > 0 }
     } == true ->
         "This time overlaps another focus or break."
     else -> null
@@ -25,7 +25,7 @@ internal fun Journal.entryTimeError(window: TimeSpan, now: Long, except: String?
 internal fun Entry.rescheduled(window: TimeSpan, zone: TimeZone): Entry {
     if (window == this.window) return this
     // Moving translates any pauses. Resizing in place keeps them at their original times.
-    val shift = if (window.millis == this.window.millis || window.overlap(this.window).millis == 0L)
+    val shift = if (window.millis == this.window.millis || window.overlapMillis(this.window) == 0L)
         window.from - startedAt else 0L
     val previous = TimeSpan(startedAt + shift, endedAt + shift)
     val extensions = listOf(TimeSpan(window.from, previous.from), TimeSpan(previous.until, window.until))
@@ -35,7 +35,7 @@ internal fun Entry.rescheduled(window: TimeSpan, zone: TimeZone): Entry {
             extensions).sortedBy { it.from }
     }
     val elapsed = revisedSpans?.sumOf { it.millis }
-        ?: (minOf(activeMillis, previous.overlap(window).millis) + extensions.sumOf { it.millis })
+        ?: (minOf(activeMillis, previous.overlapMillis(window)) + extensions.sumOf { it.millis })
     return copy(
         startedAt = window.from, startedDay = localDay(window.from, zone).toString(), endedAt = window.until,
         activeMillis = elapsed, overtimeMillis = if (overtimeMillis == 0L) 0L else (overtimeMillis + elapsed - activeMillis).coerceAtLeast(0),

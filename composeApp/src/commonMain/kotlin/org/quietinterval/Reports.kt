@@ -36,7 +36,11 @@ data class Report(
 ) {
     val focusMillis: Long get() = days.sumOf { it.focusMillis }
     val breakMillis: Long get() = days.sumOf { it.breakMillis }
-    val count: Int get() = entries.values.flatten().filterNot { it.inProgress }.map { it.entry.id }.distinct().size
+    val count: Int get() = buildSet {
+        for (rows in entries.values) {
+            for (row in rows) if (!row.inProgress) add(row.entry.id)
+        }
+    }.size
 }
 
 fun LocalDate.daySpan(zone: TimeZone): TimeSpan = TimeSpan(
@@ -52,13 +56,9 @@ internal fun TimeSpan.timelineWindow(range: TimelineRange, anchor: Long): TimeSp
 }
 
 internal fun Journal.fourWeekFocusAverage(on: LocalDate, categoryId: String?, zone: TimeZone): Long {
-    var week = Period.Week.start(on)
-    var total = 0L
-    repeat(4) {
-        week = week.minus(Period.Week.step)
-        total += report(week, Period.Week, categoryId, zone).focusMillis
-    }
-    return total / 4
+    val week = Period.Week.start(on)
+    val start = week.minus(DatePeriod(days = 28))
+    return reportRange(start, week, categoryId, zone, now = null).focusMillis / 4
 }
 
 fun Journal.visibleEntries(categoryId: String? = null, now: Long? = null): List<Entry> {
@@ -73,28 +73,60 @@ fun Journal.report(
     zone: TimeZone = TimeZone.currentSystemDefault(), now: Long? = null,
 ): Report {
     val from = period.start(on)
-    val until = from.plus(period.step)
-    val records = visibleEntries(categoryId, now)
+    return reportRange(from, from.plus(period.step), categoryId, zone, now)
+}
+
+private fun Journal.reportRange(
+    from: LocalDate, until: LocalDate, categoryId: String?, zone: TimeZone, now: Long?,
+): Report {
+    val dates = generateSequence(from) { it.plus(Period.Day.step) }.takeWhile { it < until }.toList()
+    val dateKeys = dates.mapTo(mutableSetOf()) { it.toString() }
+    val range = TimeSpan(from.atStartOfDayIn(zone).toEpochMilliseconds(), until.atStartOfDayIn(zone).toEpochMilliseconds())
+    val records = visibleEntries(categoryId, now).filter { entry ->
+        val spans = entry.spans
+        // Saved segments can extend past the outer window after a wall-clock rollback.
+        when {
+            spans == null -> entry.startedDay in dateKeys
+            entry.activeMillis == 0L && entry.startedDay in dateKeys -> true
+            else -> spans.any { it.overlapMillis(range) > 0 }
+        }
+    }
     val categoryMillis = mutableMapOf<String?, Long>()
     val days = mutableListOf<DailyTotal>()
     val rows = linkedMapOf<LocalDate, List<DayEntry>>()
+    val activeId = active?.id
 
-    for (day in generateSequence(from) { it.plus(Period.Day.step) }.takeWhile { it < until }) {
+    for (day in dates) {
         val window = day.daySpan(zone)
         val dayKey = day.toString()
         var focus = 0L
         var rest = 0L
         val included = mutableListOf<DayEntry>()
         for (entry in records) {
-            // Earlier versions recorded elapsed totals and the outer window, without pause timestamps.
-            val segments = entry.spans?.map { it.overlap(window) }?.filter { it.millis > 0 }
-            val millis = segments?.sumOf(TimeSpan::millis)
-                ?: if (entry.startedDay == dayKey) entry.activeMillis else 0L
+            val segments = entry.spans
+            var millis = 0L
+            var first = Long.MAX_VALUE
+            var last = Long.MIN_VALUE
+            if (segments == null) {
+                // Earlier versions saved elapsed totals under the start day, without pause timestamps.
+                if (entry.startedDay == dayKey) millis = entry.activeMillis
+            } else {
+                for (segment in segments) {
+                    val start = maxOf(segment.from, window.from)
+                    val end = minOf(segment.until, window.until)
+                    val duration = end - start
+                    if (duration <= 0) continue
+                    millis += duration
+                    first = minOf(first, start)
+                    last = maxOf(last, end)
+                }
+            }
             if (millis <= 0 && !(entry.activeMillis == 0L && entry.startedDay == dayKey)) continue
-            val outer = TimeSpan(entry.startedAt, entry.endedAt)
-            val span = if (!segments.isNullOrEmpty()) TimeSpan(segments.minOf { it.from }, segments.maxOf { it.until })
-                else outer.overlap(window).takeIf { it.from <= it.until } ?: outer
-            included += DayEntry(entry, span, millis, entry.id == active?.id)
+            val span = if (first <= last) TimeSpan(first, last) else {
+                val outer = entry.window
+                outer.overlap(window).takeIf { it.from <= it.until } ?: outer
+            }
+            included += DayEntry(entry, span, millis, entry.id == activeId)
             if (entry.kind == BlockKind.Focus) {
                 focus += millis
                 categoryMillis[entry.categoryId] = (categoryMillis[entry.categoryId] ?: 0) + millis

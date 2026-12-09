@@ -97,6 +97,9 @@ data class TimeSpan(val from: Long, val until: Long) {
 
     fun overlap(other: TimeSpan): TimeSpan =
         TimeSpan(maxOf(from, other.from), minOf(until, other.until))
+
+    internal fun overlapMillis(other: TimeSpan): Long =
+        (minOf(until, other.until) - maxOf(from, other.from)).coerceAtLeast(0)
 }
 
 @Serializable

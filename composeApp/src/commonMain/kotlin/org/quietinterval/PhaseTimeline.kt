@@ -46,8 +46,11 @@ internal fun TodayOverview(
 ) {
     val second = now / 1_000 * 1_000
     val zone = remember(today) { TimeZone.currentSystemDefault() }
-    val todayReport = remember(journal, today, second, zone) { journal.report(today, Period.Day, zone = zone, now = second) }
-    val entries = remember(journal, second) { journal.visibleEntries(now = second) }
+    val live = second.takeIf { journal.active != null }
+    val todayReport = remember(journal.entries, journal.active, today, zone, live) {
+        journal.report(today, Period.Day, zone = zone, now = live)
+    }
+    val entries = remember(journal.entries, journal.active, live) { journal.visibleEntries(now = live) }
     val range = journal.preferences.homeTimeline
     val direction = journal.preferences.timelineDirection
     val expand = direction == TimelineDirection.Vertical && minimumVerticalHeight > 0.dp
@@ -188,9 +191,13 @@ internal fun PhaseTimeline(
     val visibleTime = drag?.viewport ?: window
     val marks = remember(entries, visibleTime, drag, zone) {
         val moved = drag
-        entries.flatMap { original ->
-            val entry = if (moved?.entry?.id == original.id) original.rescheduled(moved.window, zone) else original
-            entry.plotSpans().map { it.overlap(visibleTime) }.filter { it.millis > 0 }.map { TimelineMark(entry, it) }
+        buildList {
+            for (original in entries) {
+                val entry = if (moved?.entry?.id == original.id) original.rescheduled(moved.window, zone) else original
+                for (span in entry.plotSpans()) {
+                    if (span.overlapMillis(visibleTime) > 0) add(TimelineMark(entry, span.overlap(visibleTime)))
+                }
+            }
         }.sortedWith(compareBy<TimelineMark> { it.entry.spans != null }.thenBy { it.span.from })
     }
     val dragInput = if (onReschedule == null) Modifier else timelineDragModifier(
