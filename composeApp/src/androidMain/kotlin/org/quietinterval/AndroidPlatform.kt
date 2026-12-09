@@ -56,8 +56,8 @@ fun AndroidFocusScreen(activity: Activity) {
         }
     }
     FocusHeartbeat(controller) { activity.hasWindowFocus() }
-    val backupFiles = rememberAndroidBackupFiles(activity.contentResolver)
-    CompositionLocalProvider(LocalBackupFiles provides backupFiles) {
+    val jsonFiles = rememberAndroidJsonFiles(activity.contentResolver)
+    CompositionLocalProvider(LocalJsonFiles provides jsonFiles) {
         QuietIntervalApp(controller, prefersReducedMotion = {
             Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         })

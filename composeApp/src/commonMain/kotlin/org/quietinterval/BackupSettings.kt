@@ -17,16 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal interface BackupFiles {
-    suspend fun save(name: String, text: String): Boolean
-    suspend fun open(kind: JsonFileKind): String?
-}
-
-internal val LocalBackupFiles = staticCompositionLocalOf<BackupFiles?> { null }
-
 @Composable
 internal fun BackupSettings(controller: FocusController, ready: Boolean) {
-    val files = LocalBackupFiles.current ?: return
+    val files = LocalJsonFiles.current ?: return
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }

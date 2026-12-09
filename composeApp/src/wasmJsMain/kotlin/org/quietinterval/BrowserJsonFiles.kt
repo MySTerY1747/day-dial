@@ -6,9 +6,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-internal object BrowserBackupFiles : BackupFiles {
+internal object BrowserJsonFiles : JsonFiles {
     override suspend fun save(name: String, text: String): Boolean {
-        downloadBackup(name, text)
+        downloadJsonFile(name, text)
         return true
     }
 
@@ -37,7 +37,7 @@ internal object BrowserBackupFiles : BackupFiles {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 }""")
-private external fun downloadBackup(name: String, text: String)
+private external fun downloadJsonFile(name: String, text: String)
 
 @JsFun("""(limit, respond) => {
     const input = document.createElement('input');

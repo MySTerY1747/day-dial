@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun ThemePicker(settings: ThemeSettings, controller: FocusController) {
-    val files = LocalBackupFiles.current
+    val files = LocalJsonFiles.current
     val activeId = settings.activeId
     val scope = rememberCoroutineScope()
     var opening by remember { mutableStateOf(false) }

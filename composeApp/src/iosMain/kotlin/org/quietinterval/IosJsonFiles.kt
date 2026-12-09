@@ -23,7 +23,7 @@ import platform.darwin.NSObject
 import kotlin.coroutines.resume
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-internal class IosBackupFiles(private val presenter: UIViewController) : BackupFiles {
+internal class IosJsonFiles(private val presenter: UIViewController) : JsonFiles {
     private var delegate: UIDocumentPickerDelegateProtocol? = null
 
     override suspend fun save(name: String, text: String): Boolean {

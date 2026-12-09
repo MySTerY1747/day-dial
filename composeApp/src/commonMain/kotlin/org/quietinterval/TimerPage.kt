@@ -250,50 +250,7 @@ internal fun TimerPage(
                             Modifier.widthIn(max = 260.dp).fillMaxWidth().testTag("start"),
                         )
                     } else {
-                        val actionPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                        val next = active.nextPhase()
-                        Column(
-                            Modifier.widthIn(max = 366.dp).fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Button(
-                                    onClick = { controller.finishPhase(active.id, startNext = true) },
-                                    modifier = Modifier.weight(1.6f).heightIn(min = 47.dp).testTag("switch-phase")
-                                        .semantics { contentDescription = next.switchLabel },
-                                    shape = ControlShape,
-                                    contentPadding = actionPadding,
-                                ) {
-                                    Text(
-                                        if (next == BlockKind.ShortBreak) "Break" else next.title,
-                                        fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-                                    )
-                                }
-                                Secondary(
-                                    if (active.runningSince == null) "Resume" else "Pause",
-                                    controller::togglePause, Modifier.weight(1f).testTag("pause-resume"),
-                                    contentPadding = actionPadding,
-                                )
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Secondary(
-                                    TimerAction.Finish.label, { controller.finishPhase(active.id) },
-                                    Modifier.weight(1.6f).testTag("finish"),
-                                    contentPadding = actionPadding,
-                                )
-                                TextButton(
-                                    onClick = { controller.cancelPhase(active.id) },
-                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("cancel-phase"),
-                                    shape = ControlShape,
-                                ) { Text(TimerAction.Cancel.label, color = Muted) }
-                            }
-                        }
+                        ActiveTimerActions(controller, active)
                     }
                 }
             }
@@ -361,6 +318,54 @@ internal fun TimerPage(
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp), content = controls)
         if (overview) TodayOverview(controller, journal, today, now, openJournal)
         detailPanel()
+    }
+}
+
+@Composable
+private fun ActiveTimerActions(controller: FocusController, active: Block) {
+    val actionPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+    val next = active.nextPhase()
+    Column(
+        Modifier.widthIn(max = 366.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = { controller.finishPhase(active.id, startNext = true) },
+                modifier = Modifier.weight(1.6f).heightIn(min = 47.dp).testTag("switch-phase")
+                    .semantics { contentDescription = next.switchLabel },
+                shape = ControlShape,
+                contentPadding = actionPadding,
+            ) {
+                Text(
+                    if (next == BlockKind.ShortBreak) "Break" else next.title,
+                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                )
+            }
+            Secondary(
+                if (active.runningSince == null) "Resume" else "Pause",
+                controller::togglePause, Modifier.weight(1f).testTag("pause-resume"),
+                contentPadding = actionPadding,
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Secondary(
+                TimerAction.Finish.label, { controller.finishPhase(active.id) },
+                Modifier.weight(1.6f).testTag("finish"),
+                contentPadding = actionPadding,
+            )
+            TextButton(
+                onClick = { controller.cancelPhase(active.id) },
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("cancel-phase"),
+                shape = ControlShape,
+            ) { Text(TimerAction.Cancel.label, color = Muted) }
+        }
     }
 }
 

@@ -109,6 +109,13 @@ python3 -m http.server 8080 --bind 127.0.0.1
 - Desktop uses an atomic local file and a process lock. The default location is under Application Support on macOS, Local AppData on Windows and the XDG data directory on Linux. Mobile uses app-private files. The browser uses local storage and grants one tab exclusive access to the journal. Clearing app data or site storage clears the journal.
 - Local alerts depend on OS permission and delivery. Android uses an inexact system alarm in the background, with a foreground check when the app is in use. It reschedules a future deadline when Android delivers the boot-completed event. Android and iOS play deadline chimes through their notification systems. Desktop alerts require the app to be running. On macOS, the app plays chimes independently of Notification Center banners. Browser alerts use the open page and can be delayed in a backgrounded tab. A closed browser tab delivers no reminder. Compose may fetch a public fallback font when the browser lacks a glyph.
 
+## Code map
+
+- `composeApp/src/commonMain` contains the shared Compose screens and domain code. `App.kt` owns navigation state and the screen layout. `AppNavigation.kt` draws the rail and top navigation, and `UiComponents.kt` contains shared controls and prompts.
+- `FocusController` owns journal mutations on the platform UI thread. Each successful write commits the active timer and history together before publishing the new snapshot. The clock flow drives the display separately, so a display tick usually requires no write.
+- `Reports.kt` and `FocusGoal.kt` compute calendar totals from snapshots. Recorded segments are authoritative for new entries. The start day and stored total remain authoritative for entries without segments.
+- `JsonFiles` is the shared file-picker contract for backups and theme imports. Each platform caps input reads and the shared parsers validate each format. Platform source sets also supply journal storage, deadline alerts, and the app entry points. Shared test scenarios live in `composeApp/src/commonTest` and run with the desktop suite.
+
 ## Tests and CI
 
 ```sh

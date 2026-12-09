@@ -9,11 +9,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
-import org.quietinterval.BackupFiles
+import org.quietinterval.JsonFiles
 import org.quietinterval.JsonFileKind
 import org.quietinterval.BlockKind
 import org.quietinterval.FocusController
-import org.quietinterval.LocalBackupFiles
+import org.quietinterval.LocalJsonFiles
 import org.quietinterval.QuietIntervalApp
 import org.quietinterval.SnapshotStore
 import org.quietinterval.decodeBackup
@@ -28,7 +28,7 @@ class BackupSettingsTest {
         var stored: String? = null
         var exported: String? = null
         var selected: String? = null
-        val files = object : BackupFiles {
+        val files = object : JsonFiles {
             override suspend fun save(name: String, text: String): Boolean {
                 assertTrue(name.startsWith("day-dial-backup-") && name.endsWith(".json"))
                 exported = text
@@ -40,7 +40,7 @@ class BackupSettingsTest {
             override fun read() = stored
             override fun write(snapshot: String) { stored = snapshot }
         })
-        setContent { CompositionLocalProvider(LocalBackupFiles provides files) { QuietIntervalApp(timer) } }
+        setContent { CompositionLocalProvider(LocalJsonFiles provides files) { QuietIntervalApp(timer) } }
         onNodeWithTag("settings").performClick()
         onNodeWithText("Export backup").performScrollTo().performClick()
         onNodeWithText("Backup exported.").performScrollTo().assertIsDisplayed()

@@ -19,7 +19,7 @@ class ThemePickerTest {
     @Test fun narrowSettingsSelectImportsAndRemoveWithSystemFallback() = runDesktopComposeUiTest(width = 320, height = 720) {
         var text: String? = null
         var stored: String? = null
-        val picker = object : BackupFiles {
+        val picker = object : JsonFiles {
             override suspend fun save(name: String, text: String): Boolean = false
             override suspend fun open(kind: JsonFileKind): String? {
                 assertEquals(JsonFileKind.Theme, kind)
@@ -30,7 +30,7 @@ class ThemePickerTest {
             override fun read() = stored
             override fun write(snapshot: String) { stored = snapshot }
         })
-        setContent { CompositionLocalProvider(LocalBackupFiles provides picker) { QuietIntervalApp(controller) } }
+        setContent { CompositionLocalProvider(LocalJsonFiles provides picker) { QuietIntervalApp(controller) } }
         fun tap(label: String) = onNodeWithText(label).performScrollTo().performClick()
         onNodeWithTag("settings").performClick()
         tap("System")

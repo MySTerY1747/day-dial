@@ -16,13 +16,13 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 @Composable
-internal fun rememberAndroidBackupFiles(resolver: ContentResolver): BackupFiles {
-    val picker = remember { BackupDocumentPicker() }
+internal fun rememberAndroidJsonFiles(resolver: ContentResolver): JsonFiles {
+    val picker = remember { DocumentPickerRequest() }
     val openDocument = rememberLauncherForActivityResult(OpenDocument(), picker::complete)
     val createDocument = rememberLauncherForActivityResult(CreateDocument("application/json"), picker::complete)
 
     return remember(resolver, openDocument, createDocument) {
-        object : BackupFiles {
+        object : JsonFiles {
             override suspend fun save(name: String, text: String): Boolean {
                 val uri = picker.launch { createDocument.launch(name) } ?: return false
                 withContext(Dispatchers.IO) {
@@ -51,7 +51,7 @@ internal fun rememberAndroidBackupFiles(resolver: ContentResolver): BackupFiles 
     }
 }
 
-private class BackupDocumentPicker {
+private class DocumentPickerRequest {
     private var pending: CancellableContinuation<Uri?>? = null
 
     suspend fun launch(open: () -> Unit): Uri? = suspendCancellableCoroutine { result ->
