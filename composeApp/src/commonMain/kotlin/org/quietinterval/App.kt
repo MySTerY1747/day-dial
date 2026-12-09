@@ -102,7 +102,7 @@ fun QuietIntervalApp(
                         Navigation(page, vertical = true) { page = it }
                         if (pride) {
                             Spacer(Modifier.weight(1f))
-                            PrideParadeSticker(Modifier.fillMaxWidth().height(156.dp))
+                            PrideEltonPhoto(Modifier.fillMaxWidth().padding(3.dp).aspectRatio(800f / 540f), rail = true)
                         }
                     }
                     VerticalDivider(color = Line)

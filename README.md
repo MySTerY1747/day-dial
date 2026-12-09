@@ -129,3 +129,5 @@ For 1.7.0, all 51 desktop tests passed. The macOS disk image passed signature ve
 ## License
 
 The app source and its original assets are available under the [MIT license](LICENSE). Third-party libraries and runtimes retain their own terms. The core workflow was inspired by [Session](https://www.stayinsession.com/learn/getting-started-with-session-pomodoro-app).
+
+The photos in the Pride theme have separate Creative Commons licenses. See the bundled [photo credits](composeApp/src/commonMain/composeResources/files/pride-photo-credits.txt).

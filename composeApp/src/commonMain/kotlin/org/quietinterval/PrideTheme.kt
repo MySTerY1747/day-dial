@@ -3,7 +3,12 @@ package org.quietinterval
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -16,7 +21,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
 import org.quietinterval.resources.Res
-import org.quietinterval.resources.pride_parade
+import org.quietinterval.resources.elton_1975
+import org.quietinterval.resources.elton_1986
 
 internal val PrideRainbow = listOf(
     Color(0xFFD22B63), Color(0xFFFF8641), Color(0xFFFFD44C), Color(0xFF36B882),
@@ -96,8 +102,14 @@ internal fun PrideFlagStrip(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun PrideParadeSticker(modifier: Modifier = Modifier) {
-    Image(painterResource(Res.drawable.pride_parade), contentDescription = null, modifier = modifier)
+internal fun PrideEltonPhoto(modifier: Modifier, rail: Boolean = false) {
+    val frame = RoundedCornerShape(5.dp)
+    val photo = if (rail) Res.drawable.elton_1975 else Res.drawable.elton_1986
+    Image(
+        painterResource(photo), contentDescription = null,
+        modifier = modifier.rotate(if (rail) -7f else 7f).clip(frame).border(3.dp, Color.White, frame),
+        contentScale = ContentScale.FillBounds,
+    )
 }
 
 internal val PrideInterface = InterfaceStyle(

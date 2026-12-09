@@ -134,9 +134,9 @@ internal fun TimerPage(
                 }
                 if (LocalBuiltinTheme.current == BuiltinTheme.Pride) {
                     PrideFlagStrip(Modifier.fillMaxWidth().height(7.dp).align(Alignment.TopCenter))
-                    PrideParadeSticker(
-                        Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 12.dp)
-                            .size(if (spacious) 96.dp else 58.dp),
+                    PrideEltonPhoto(
+                        Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 14.dp)
+                            .width(if (spacious) 96.dp else 58.dp).aspectRatio(4f / 3f),
                     )
                 }
                 Column(
