@@ -10,4 +10,27 @@ https://commons.wikimedia.org/wiki/File:Elton_John_in_1980s.jpg
 Creative Commons Attribution 2.0 Generic
 https://creativecommons.org/licenses/by/2.0/
 
-The original JPEGs are included unchanged. Day Dial scales and frames them on screen.
+“FreddieMercurySinging1977.jpg” (New Haven Coliseum, 1977) by Carl Lender
+https://commons.wikimedia.org/wiki/File:FreddieMercurySinging1977.jpg
+Creative Commons Attribution-ShareAlike 3.0 Unported
+https://creativecommons.org/licenses/by-sa/3.0/
+
+“David Bowie, as Ziggy Stardust, performing at the Santa Monica Civic Auditorium (cropped).jpg” by Boris Yaro
+Los Angeles Times Photographic Collection, UCLA Library
+https://commons.wikimedia.org/wiki/File:David_Bowie,_as_Ziggy_Stardust,_performing_at_the_Santa_Monica_Civic_Auditorium_(cropped).jpg
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The bundled copy is resized and its metadata has been removed.
+
+“George Michael 25LIVE.jpg” (25 Live tour, Poland, 2007) by Web, Joe
+https://commons.wikimedia.org/wiki/File:George_Michael_25LIVE.jpg
+Creative Commons Attribution-ShareAlike 2.0 Generic
+https://creativecommons.org/licenses/by-sa/2.0/
+
+“Brandi Carlile at Chase Center - March 2026 - Sarah Stierch 07.jpg” by Sarah Stierch
+https://commons.wikimedia.org/wiki/File:Brandi_Carlile_at_Chase_Center_-_March_2026_-_Sarah_Stierch_07.jpg
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+The bundled copy is cropped and resized, and its metadata has been removed.
+
+The remaining JPEGs are bundled unchanged. Day Dial scales, crops, and frames photos on screen.

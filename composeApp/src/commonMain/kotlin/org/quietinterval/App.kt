@@ -102,7 +102,7 @@ fun QuietIntervalApp(
                         Navigation(page, vertical = true) { page = it }
                         if (pride) {
                             Spacer(Modifier.weight(1f))
-                            PrideEltonPhoto(Modifier.fillMaxWidth().padding(3.dp).aspectRatio(800f / 540f), rail = true)
+                            PrideLineup(Modifier.fillMaxWidth(), rail = true)
                         }
                     }
                     VerticalDivider(color = Line)
@@ -117,7 +117,12 @@ fun QuietIntervalApp(
                     Box(Modifier.fillMaxWidth().navigationSurface().padding(start = 12.dp, end = 12.dp, bottom = 7.dp)) {
                         Navigation(page, vertical = false) { page = it }
                     }
-                    if (pride) PrideFlagStrip(Modifier.fillMaxWidth().height(9.dp))
+                    if (pride) {
+                        PrideFlagStrip(Modifier.fillMaxWidth().height(9.dp))
+                        if (page == Page.Timer) {
+                            PrideLineup(Modifier.fillMaxWidth().padding(horizontal = 9.dp), rail = false)
+                        }
+                    }
                     HorizontalDivider(color = Line)
                     body(Modifier.weight(1f).fillMaxWidth())
                 }
