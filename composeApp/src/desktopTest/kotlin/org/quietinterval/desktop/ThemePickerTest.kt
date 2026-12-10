@@ -10,12 +10,32 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import org.quietinterval.*
 import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
 class ThemePickerTest {
+    @Test fun compactThemedNavigationHandlesTouch() = runDesktopComposeUiTest(width = 320, height = 780) {
+        val controller = FocusController(object : SnapshotStore {
+            override fun read(): String? = null
+            override fun write(snapshot: String) = Unit
+        })
+        setContent { QuietIntervalApp(controller) }
+
+        for (theme in listOf(BuiltinTheme.Nord, BuiltinTheme.Adwaita, BuiltinTheme.LiquidGlass)) {
+            runOnIdle { assertTrue(controller.selectTheme(theme.id)) }
+            for (destination in listOf("journal", "settings", "timer")) {
+                val tab = onNodeWithTag(destination)
+                tab.performTouchInput { down(center) }
+                mainClock.advanceTimeBy(120)
+                tab.performTouchInput { up() }
+                tab.assertIsSelected()
+            }
+        }
+    }
+
     @Test fun narrowSettingsSelectImportsAndRemoveWithSystemFallback() = runDesktopComposeUiTest(width = 320, height = 720) {
         var text: String? = null
         var stored: String? = null
