@@ -13,7 +13,16 @@ Start with a rough time in mind. Add or subtract five minutes whenever you need 
 
 ## Downloads
 
-Choose your platform under **Assets** on the [latest release](https://github.com/MySTerY1747/day-dial/releases/latest).
+Open the [latest GitHub release](https://github.com/MySTerY1747/day-dial/releases/latest), expand **Assets**, and choose the file for your platform. GitHub’s **Source code** archives are for building the app yourself.
+
+| Platform | What to download |
+| --- | --- |
+| Windows x64 | Download the `.exe` installer, or the `.msi` if offered, and run it. |
+| macOS 13+ on Apple silicon | Open the `.dmg` and drag Day Dial into Applications. |
+| Linux x86-64 | Extract the portable `.tar.gz` and launch Day Dial from the extracted folder. On Debian or Ubuntu, you can install the `.deb` instead. |
+| Android 8.0+ | Download the `.apk` and open it on your device to install. |
+
+Day Dial also supports **iOS 18.5+** as a source build and **modern browsers** as a web preview. See the commands below for those targets or if your platform’s installer is missing from the release.
 
 ## What you can do
 
@@ -24,12 +33,29 @@ Choose your platform under **Assets** on the [latest release](https://github.com
 
 ![The Journal in the Nord theme, showing a daily summary and focus and break timeline](docs/screenshots/journal.png)
 
-![The Pride theme with rainbow flags and a photo collage](docs/screenshots/pride.png)
-
 The Pride theme photographs carry [separate credits and licenses](composeApp/src/commonMain/composeResources/files/pride-photo-credits.txt).
 
-## Development
+## Build from source
 
-Day Dial uses Kotlin Multiplatform and Compose Multiplatform. See the [guide](docs/guide.md#build-from-source) for build commands, [platform support](docs/guide.md), and the theme format.
+Install **JDK 21**, set `JAVA_HOME` to its installation directory, and clone the repository. Use the Gradle wrapper from the repository root.
+
+```sh
+git clone https://github.com/MySTerY1747/day-dial.git
+cd day-dial
+./gradlew :composeApp:run
+```
+
+On Windows, run `.\gradlew.bat :composeApp:run` from PowerShell. To package the app, build on the target OS.
+
+| Target | Command and output |
+| --- | --- |
+| Windows | Install WiX 3, then run `.\gradlew.bat :composeApp:packageMsi`. The installer is in `composeApp/build/compose/binaries/main/msi/`. |
+| macOS | Install Xcode Command Line Tools, then run `./gradlew :composeApp:packageDmg`. The disk image is in `composeApp/build/compose/binaries/main/dmg/`. |
+| Linux | Run `./gradlew :composeApp:createDistributable`. The portable app is in `composeApp/build/compose/binaries/main/app/`. On Debian or Ubuntu, install `fakeroot` and run `./gradlew :composeApp:packageDeb` to produce a package in `composeApp/build/compose/binaries/main/deb/`. |
+| Android | Install Android SDK Platform 37.0 and Build Tools 36.0.0, set `ANDROID_HOME`, then run `./gradlew :androidApp:assembleDebug`. The APK is in `androidApp/build/outputs/apk/debug/`. |
+| iOS | On an Apple silicon Mac, open `iosApp/QuietInterval.xcodeproj` in Xcode, choose the **QuietInterval** scheme, and run it on a simulator. |
+| Browser | Run `./gradlew :composeApp:wasmJsBrowserDistribution`. Serve `composeApp/build/dist/wasmJs/productionExecutable/` over localhost or HTTPS. |
+
+Day Dial uses Kotlin Multiplatform and Compose Multiplatform. See the [full guide](docs/guide.md) for browser requirements, Android release signing, and the theme format.
 
 Created and maintained by Stefanos Mytilinaios with development assistance from OpenAI Codex. The source code is available under the [MIT license](LICENSE).
