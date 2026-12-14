@@ -32,6 +32,12 @@ jobs:
       - name: Test and package
         shell: bash
         run: ./gradlew :composeApp:desktopTest :composeApp:packageDistributionForCurrentOS
+      - name: Package portable Linux build
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          ./gradlew :composeApp:createDistributable
+          tar -C composeApp/build/compose/binaries/main/app -czf Day-Dial-Linux-x86_64.tar.gz .
       - uses: actions/upload-artifact@v4
         with:
           name: Day-Dial-${{ runner.os }}
@@ -39,6 +45,7 @@ jobs:
             composeApp/build/compose/binaries/main/dmg/*.dmg
             composeApp/build/compose/binaries/main/msi/*.msi
             composeApp/build/compose/binaries/main/deb/*.deb
+            Day-Dial-Linux-x86_64.tar.gz
           if-no-files-found: error
 
   android-web:
