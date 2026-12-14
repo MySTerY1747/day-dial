@@ -19,7 +19,7 @@ Open the [latest GitHub release](https://github.com/MySTerY1747/day-dial/release
 | --- | --- |
 | Windows x64 | Download the `.exe` installer, or the `.msi` if offered, and run it. |
 | macOS 13+ on Apple silicon | Open the `.dmg` and drag Day Dial into Applications. |
-| Linux x86-64 | On Fedora, install the `.rpm` with `sudo dnf install ./downloaded-file.rpm` (substitute the downloaded filename). On Debian or Ubuntu, use the `.deb`. For a portable build, extract the `.tar.gz` and launch Day Dial from the extracted folder. |
+| Linux x86-64 | On Fedora, install the `.rpm` with `sudo dnf install ./downloaded-file.rpm` (substitute the downloaded filename). On Debian or Ubuntu, use the `.deb`. For a single-file portable build, run `chmod +x Day-Dial-x86_64.AppImage` and open the AppImage. If FUSE is unavailable, run `./Day-Dial-x86_64.AppImage --appimage-extract-and-run` or use the portable `.tar.gz`. |
 | Android 8.0+ | Download the `.apk` and open it on your device to install. |
 
 Day Dial also supports **iOS 18.5+** as a source build and **modern browsers** as a web preview. See the commands below for those targets or if your platform’s installer is missing from the release.
@@ -55,6 +55,8 @@ On Windows, run `.\gradlew.bat :composeApp:run` from PowerShell. To package the 
 | Android | Install Android SDK Platform 37.0 and Build Tools 36.0.0, set `ANDROID_HOME`, then run `./gradlew :androidApp:assembleDebug`. The APK is in `androidApp/build/outputs/apk/debug/`. |
 | iOS | On an Apple silicon Mac, open `iosApp/QuietInterval.xcodeproj` in Xcode, choose the **QuietInterval** scheme, and run it on a simulator. |
 | Browser | Run `./gradlew :composeApp:wasmJsBrowserDistribution`. Serve `composeApp/build/dist/wasmJs/productionExecutable/` over localhost or HTTPS. |
+
+On Linux x86-64, run `bash scripts/package-appimage.sh` after `:composeApp:createDistributable` to produce `Day-Dial-x86_64.AppImage` in the repository root.
 
 Day Dial uses Kotlin Multiplatform and Compose Multiplatform. See the [full guide](docs/guide.md) for browser requirements, Android release signing, and the theme format.
 
