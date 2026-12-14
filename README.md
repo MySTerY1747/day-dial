@@ -9,7 +9,7 @@
 
 Start with a rough time in mind. Add or subtract five minutes whenever you need to, keep going into overtime, or finish and save when you’re done. Your journal stays on your device, with no account required.
 
-![Day Dial’s analog timer during a focus session, with today’s focus and break timeline](docs/screenshots/timer.png)
+![Day Dial demo. Pressing +5 at 12 minutes into overtime starts a fresh five-minute countdown.](docs/screenshots/day-dial-hero.gif)
 
 ## Downloads
 
