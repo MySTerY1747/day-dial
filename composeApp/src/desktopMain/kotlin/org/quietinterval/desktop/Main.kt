@@ -208,8 +208,8 @@ fun main() {
                             IntervalTheme(journal.preferences.theme) { Box(Modifier.fillMaxSize().background(SurfaceColor)) }
                         }
                     }
-                    val backupFiles = remember(window, store) { DesktopBackupFiles(window, store) }
-                    CompositionLocalProvider(LocalBackupFiles provides backupFiles) {
+                    val jsonFiles = remember(window, store) { DesktopJsonFiles(window, store) }
+                    CompositionLocalProvider(LocalJsonFiles provides jsonFiles) {
                         QuietIntervalApp(
                             controller, modifier = Modifier.weight(1f), timerRequest = bringToFront, keyboard = keyboard,
                             prefersReducedMotion = { mac && MacStatus.reduceMotion() },

@@ -45,8 +45,8 @@ fun mainViewController(): UIViewController = ComposeUIViewController {
     }
     FocusHeartbeat(controller)
     val presenter = LocalUIViewController.current
-    val backupFiles = remember(presenter) { IosBackupFiles(presenter) }
-    CompositionLocalProvider(LocalBackupFiles provides backupFiles) {
+    val jsonFiles = remember(presenter) { IosJsonFiles(presenter) }
+    CompositionLocalProvider(LocalJsonFiles provides jsonFiles) {
         QuietIntervalApp(controller, prefersReducedMotion = { UIAccessibilityIsReduceMotionEnabled() })
     }
 }

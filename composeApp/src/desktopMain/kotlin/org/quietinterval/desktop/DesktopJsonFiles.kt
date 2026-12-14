@@ -2,7 +2,7 @@ package org.quietinterval.desktop
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.quietinterval.BackupFiles
+import org.quietinterval.JsonFiles
 import org.quietinterval.JsonFileKind
 import org.quietinterval.jsonText
 import java.awt.FileDialog
@@ -10,7 +10,7 @@ import java.awt.Frame
 import java.nio.file.Files
 import java.nio.file.Path
 
-internal class DesktopBackupFiles(private val parent: Frame, private val store: FileJournal) : BackupFiles {
+internal class DesktopJsonFiles(private val parent: Frame, private val store: FileJournal) : JsonFiles {
     override suspend fun save(name: String, text: String): Boolean {
         val path = pick(FileDialog.SAVE, "Export backup", name) ?: return false
         withContext(Dispatchers.IO) {

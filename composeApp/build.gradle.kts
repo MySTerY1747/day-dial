@@ -18,6 +18,7 @@ kotlin {
             version = release(37)
         }
         minSdk = 26
+        androidResources.enable = true
     }
     jvm("desktop")
     listOf(iosArm64(), iosSimulatorArm64()).forEach {
@@ -39,6 +40,7 @@ kotlin {
             api(libs.compose.runtime)
             api(libs.compose.ui)
             implementation(libs.compose.foundation)
+            implementation(libs.compose.resources)
             implementation(libs.compose.animation.core)
             implementation(libs.compose.material3)
             implementation(libs.kotlinx.coroutines)
@@ -53,6 +55,8 @@ kotlin {
         wasmJsMain.dependencies { implementation(libs.kotlinx.browser) }
     }
 }
+
+compose.resources { packageOfResClass = "org.quietinterval.resources" }
 
 compose.desktop {
     application {

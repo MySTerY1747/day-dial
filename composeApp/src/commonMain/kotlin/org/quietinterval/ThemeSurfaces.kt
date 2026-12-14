@@ -21,6 +21,10 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun BoxScope.ThemeBackdrop() {
     when (LocalBuiltinTheme.current) {
+        BuiltinTheme.Pride -> {
+            Canvas(Modifier.matchParentSize()) { drawPrideBackdrop() }
+            PridePhotoWallpaper(Modifier.matchParentSize())
+        }
         BuiltinTheme.Aero -> Canvas(Modifier.matchParentSize()) {
             drawRect(Brush.verticalGradient(0f to Color(0xFF87DCFF), .58f to Color(0xFFE5FAFF), 1f to Color(0xFFB5EC9B)))
             drawRect(Brush.radialGradient(
@@ -65,6 +69,10 @@ internal fun BoxScope.ThemeBackdrop() {
 
 @Composable
 internal fun Modifier.navigationSurface(): Modifier = when (LocalBuiltinTheme.current) {
+    BuiltinTheme.Pride -> background(Brush.verticalGradient(listOf(
+        Color(0xFFECF8FF).copy(alpha = .94f), Color(0xFFFFF7FC).copy(alpha = .92f),
+        Color(0xFFFFDDF3).copy(alpha = .64f),
+    )))
     BuiltinTheme.Aero, BuiltinTheme.LiquidGlass -> background(Brush.verticalGradient(listOf(
         Color.White.copy(alpha = .92f), SurfaceColor.copy(alpha = .68f),
     )))

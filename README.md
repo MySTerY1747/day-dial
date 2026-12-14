@@ -15,7 +15,7 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Each installation k
 
 Choose **Analog** or **Digital** under **Settings → Appearance**. Analog is the default and includes an exact readout beneath the hands. Enable **Show second hand** to add the second hand. Turn off **Today overview** for the timer-only layout. **Phase animations** controls the brief visual cue when a phase begins.
 
-Under **Settings → Appearance → Theme**, choose System, Nord, GTK-Adwaita, macOS Liquid Glass, or Frutiger Aero. System uses Day Dial's default palettes and follows the OS. Nord is dark, and the other bundled palettes are light. Liquid Glass and Frutiger Aero use cross-platform Compose effects. Design references include the [Nord palette](https://www.nordtheme.com/docs/colors-and-palettes/), [GNOME's Adwaita guidelines](https://developer.gnome.org/hig/guidelines/ui-styling.html), and [Apple's materials guidelines](https://developer.apple.com/design/human-interface-guidelines/materials).
+Under **Settings → Appearance → Theme**, choose System, Nord, GTK-Adwaita, macOS Liquid Glass, Frutiger Aero, or Pride. System uses Day Dial's default palettes and follows the OS. Nord is dark, and the other bundled palettes are light. Liquid Glass, Frutiger Aero, and Pride use cross-platform Compose effects. Design references include the [Nord palette](https://www.nordtheme.com/docs/colors-and-palettes/), [GNOME's Adwaita guidelines](https://developer.gnome.org/hig/guidelines/ui-styling.html), and [Apple's materials guidelines](https://developer.apple.com/design/human-interface-guidelines/materials).
 
 **Import theme** reads a UTF-8 JSON file up to 8 KiB. A successful import selects the theme. Day Dial keeps up to 24 imports and rejects duplicate names, including bundled theme names, regardless of case. **Remove** deletes an import and selects System if it was active. Backups include your imports and selection.
 
@@ -109,6 +109,13 @@ python3 -m http.server 8080 --bind 127.0.0.1
 - Desktop uses an atomic local file and a process lock. The default location is under Application Support on macOS, Local AppData on Windows and the XDG data directory on Linux. Mobile uses app-private files. The browser uses local storage and grants one tab exclusive access to the journal. Clearing app data or site storage clears the journal.
 - Local alerts depend on OS permission and delivery. Android uses an inexact system alarm in the background, with a foreground check when the app is in use. It reschedules a future deadline when Android delivers the boot-completed event. Android and iOS play deadline chimes through their notification systems. Desktop alerts require the app to be running. On macOS, the app plays chimes independently of Notification Center banners. Browser alerts use the open page and can be delayed in a backgrounded tab. A closed browser tab delivers no reminder. Compose may fetch a public fallback font when the browser lacks a glyph.
 
+## Code map
+
+- `composeApp/src/commonMain` contains the shared Compose screens and domain code. `App.kt` owns navigation state and the screen layout. `AppNavigation.kt` draws the rail and top navigation, and `UiComponents.kt` contains shared controls and prompts.
+- `FocusController` owns journal mutations on the platform UI thread. Each successful write commits the active timer and history together before publishing the new snapshot. The clock flow drives the display separately, so a display tick usually requires no write.
+- `Reports.kt` and `FocusGoal.kt` compute calendar totals from snapshots. Recorded segments are authoritative for new entries. The start day and stored total remain authoritative for entries without segments.
+- `JsonFiles` is the shared file-picker contract for backups and theme imports. Each platform caps input reads and the shared parsers validate each format. Platform source sets also supply journal storage, deadline alerts, and the app entry points. Shared test scenarios live in `composeApp/src/commonTest` and run with the desktop suite.
+
 ## Tests and CI
 
 ```sh
@@ -122,3 +129,5 @@ For 1.7.0, all 51 desktop tests passed. The macOS disk image passed signature ve
 ## License
 
 The app source and its original assets are available under the [MIT license](LICENSE). Third-party libraries and runtimes retain their own terms. The core workflow was inspired by [Session](https://www.stayinsession.com/learn/getting-started-with-session-pomodoro-app).
+
+The photos in the Pride theme have separate Creative Commons licenses. See the bundled [photo credits](composeApp/src/commonMain/composeResources/files/pride-photo-credits.txt).

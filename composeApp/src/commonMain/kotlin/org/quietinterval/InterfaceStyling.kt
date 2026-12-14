@@ -74,9 +74,11 @@ internal data class PaintedControl(
 }
 
 @Composable
-internal fun ControlStyle?.paint(enabled: Boolean = true, selected: Boolean = false): PaintedControl {
+internal fun ControlStyle?.paint(
+    enabled: Boolean = true, selected: Boolean = false, source: MutableInteractionSource? = null,
+): PaintedControl {
     if (this == null) return PaintedControl()
-    val source = remember { MutableInteractionSource() }
+    val source = source ?: remember { MutableInteractionSource() }
     val paints = paints(enabled, selected, source.collectIsHoveredAsState().value,
         source.collectIsFocusedAsState().value, source.collectIsPressedAsState().value)
     fun color(role: (ControlPaint) -> String?): Color? =

@@ -32,7 +32,9 @@ import kotlin.math.sin
 internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondHand: Boolean, onDurationChange: ((Int) -> Unit)?) {
     val components = LocalThemeComponents.current
     val finish = components.dialFinish
-    val aero = LocalBuiltinTheme.current == BuiltinTheme.Aero
+    val builtin = LocalBuiltinTheme.current
+    val aero = builtin == BuiltinTheme.Aero
+    val pride = builtin == BuiltinTheme.Pride
     val faceColor = SurfaceColor
     val ink = Ink
     val quietInk = Muted
@@ -100,7 +102,11 @@ internal fun AnalogDial(face: TimerFace, accent: Color, tint: Color, showSecondH
                     )
                 }
                 val rimWidth = if (finish == ThemeFinish.Raised || finish == ThemeFinish.Glossy) 3.dp else 1.7.dp
-                drawCircle(rim, radius * .93f, style = Stroke(rimWidth.toPx()))
+                if (pride) {
+                    drawCircle(Brush.sweepGradient(PrideRainbow, center), radius * .93f, style = Stroke(3.5.dp.toPx()))
+                } else {
+                    drawCircle(rim, radius * .93f, style = Stroke(rimWidth.toPx()))
+                }
                 drawCircle(rim.copy(alpha = .32f), radius * .75f, style = Stroke(.7.dp.toPx()))
                 for (mark in 0 until 60) {
                     val major = mark % 5 == 0

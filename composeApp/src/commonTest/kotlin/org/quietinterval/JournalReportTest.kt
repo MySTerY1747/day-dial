@@ -86,6 +86,34 @@ class JournalReportTest {
         assertEquals(0L, report.breakMillis)
     }
 
+    @Test fun reportsUseSavedSegmentsBeyondTheOuterWindowAndKeepZeroLengthRows() {
+        val zone = TimeZone.UTC
+        val today = LocalDate(2025, 4, 20)
+        val midnight = today.daySpan(zone).from
+        val minute = MINUTE_MS
+        val recorded = Entry(
+            "recorded", midnight - 10 * minute, "2025-04-19", midnight - minute, 7 * minute,
+            0, "", "Work", "", spans = listOf(
+                TimeSpan(midnight + 9 * minute, midnight + 12 * minute),
+                TimeSpan(midnight - minute, midnight + 3 * minute),
+            ),
+        )
+        val zero = recorded.copy(
+            id = "zero", startedAt = midnight + 13 * minute, startedDay = today.toString(),
+            endedAt = midnight + 13 * minute, activeMillis = 0, spans = emptyList(),
+        )
+        val old = recorded.copy(id = "old", activeMillis = 14 * minute, spans = null)
+        val journal = Journal(entries = listOf(zero, old, recorded))
+        val day = journal.report(today, Period.Day, zone = zone)
+        assertEquals(6 * minute, day.focusMillis)
+        assertEquals(mapOf<String?, Long>("Work" to 6 * minute), day.categoryMillis)
+        assertEquals(listOf("recorded", "zero"), day.entries.getValue(today).map { it.entry.id })
+        assertEquals(TimeSpan(midnight, midnight + 12 * minute), day.entries.getValue(today).first().span)
+        val month = journal.report(today, Period.Month, zone = zone)
+        assertEquals(21 * minute, month.focusMillis)
+        assertEquals(3, month.count)
+    }
+
     @Test fun localDayWindowsRespectDaylightSavingTime() {
         val zone = TimeZone.of("Europe/London")
         assertEquals(23 * 60 * MINUTE_MS, LocalDate(2025, 3, 30).daySpan(zone).millis)

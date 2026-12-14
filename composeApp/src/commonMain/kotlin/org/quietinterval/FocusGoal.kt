@@ -71,7 +71,7 @@ internal fun Iterable<Entry>.focusByDay(zone: TimeZone): Map<LocalDate, Long> = 
             var date = localDay(segment.from, zone)
             val last = localDay(segment.until - 1, zone)
             while (date <= last) {
-                accumulate(date, segment.overlap(date.daySpan(zone)).millis)
+                accumulate(date, segment.overlapMillis(date.daySpan(zone)))
                 date = date.plus(Period.Day.step)
             }
         }
