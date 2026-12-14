@@ -86,7 +86,7 @@ Install a JDK 21 distribution and set `JAVA_HOME` to that JDK. Use a current JDK
 | Desktop from source | `./gradlew :composeApp:run` |
 | macOS disk image | Install Xcode Command Line Tools, then run `./gradlew :composeApp:packageDmg`. Output is under `composeApp/build/compose/binaries/main/dmg`. |
 | Windows installer | Run `gradlew.bat :composeApp:packageMsi` on Windows with the WiX 3 toolset available to JDK 21. Use `gradlew.bat :composeApp:run` to run from source. |
-| Linux package | Run `./gradlew :composeApp:packageDeb` on Debian or Ubuntu with `fakeroot` installed. |
+| Linux package | Run `./gradlew :composeApp:packageDeb` on Debian or Ubuntu with `fakeroot` installed. On Fedora, install `rpm-build` and run `./gradlew :composeApp:packageRpm`. |
 | Android | Install Android SDK Platform 37.0 and Build Tools 36.0.0. Point `ANDROID_HOME` at the SDK. Run `./gradlew :androidApp:assembleDebug` for a debug preview. For public distribution, build with `./gradlew :androidApp:assembleRelease` and sign the release APK with your release key. |
 | iOS | On an Apple silicon Mac, install Xcode 26.4 and a compatible iOS simulator runtime. Open `iosApp/QuietInterval.xcodeproj`, select the QuietInterval scheme and run. The Xcode target builds the Kotlin framework through Gradle. Running on a physical device requires signing with your own development team. |
 | Browser preview | Run `./gradlew :composeApp:wasmJsBrowserDistribution`. Serve `composeApp/build/dist/wasmJs/productionExecutable` over HTTPS or localhost. Use a browser with WebAssembly GC, WebGL 2 and Web Locks support. |

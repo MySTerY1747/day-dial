@@ -62,7 +62,7 @@ compose.desktop {
     application {
         mainClass = "org.quietinterval.desktop.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "Day Dial"
             packageVersion = "1.0.0"
             description = "A focus timer and private journal."
